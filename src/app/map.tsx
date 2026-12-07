@@ -3,7 +3,7 @@ import { Platform, Pressable, View } from 'react-native';
 
 import { useGame } from '@/data/store';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
-import { Button, Panel, Screen, T, styles } from '@/hud/ui';
+import { Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
 import { formatTime } from '@/integrations/google-calendar';
 import { CityMap } from '@/map/city-map';
 import type { PlacedItem } from '@/map/city-map.types';
@@ -14,7 +14,9 @@ const geocoder = createGeocoder();
 const STATS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
 export default function MapScreen() {
-  const { state, today } = useGame();
+  const { state, today, dispatch } = useGame();
+  const [editing, setEditing] = useState<string | null>(null);
+  const [draft, setDraft] = useState('');
   const items = useMemo(() => mapItems(state, today), [state, today]);
   const [coords, setCoords] = useState<Record<string, LatLng | null>>({});
   const [me, setMe] = useState<LatLng | null>(null);
@@ -85,25 +87,52 @@ export default function MapScreen() {
         {items.map((i) => {
           const at = coords[i.location];
           return (
-            <Pressable
-              key={i.id}
-              onPress={() => at && setFocusId(i.id)}
-              accessibilityRole="button"
-              style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 4 }}>
-              <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: HUD[i.stat] }} />
-              <View style={{ flex: 1 }}>
-                <T bold muted={i.done}>
-                  {i.title}
+            <View key={i.id} style={{ gap: 6 }}>
+              <Pressable
+                onPress={() => at && setFocusId(i.id)}
+                accessibilityRole="button"
+                style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 4 }}>
+                <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: HUD[i.stat] }} />
+                <View style={{ flex: 1 }}>
+                  <T bold muted={i.done}>
+                    {i.title}
+                  </T>
+                  <T muted size={12}>
+                    {i.startsAt ? `${formatTime(i.startsAt)} · ` : ''}
+                    {i.location}
+                  </T>
+                </View>
+                <T size={12} color={at ? HUD.success : at === null ? HUD.heat : HUD.muted}>
+                  {at ? 'On map' : at === null ? 'Not found' : 'Finding…'}
                 </T>
-                <T muted size={12}>
-                  {i.startsAt ? `${formatTime(i.startsAt)} · ` : ''}
-                  {i.location}
-                </T>
-              </View>
-              <T size={12} color={at ? HUD.success : at === null ? HUD.heat : HUD.muted}>
-                {at ? 'On map' : at === null ? 'Not found' : 'Finding…'}
-              </T>
-            </Pressable>
+                {at === null || i.location !== i.original ? (
+                  <Button
+                    small
+                    label="Edit"
+                    color={HUD.muted}
+                    onPress={() => {
+                      setEditing(i.id);
+                      setDraft(i.location);
+                    }}
+                  />
+                ) : null}
+              </Pressable>
+              {editing === i.id ? (
+                <View style={styles.row}>
+                  <Field label="Address to look up" value={draft} onChangeText={setDraft} />
+                  <Button
+                    small
+                    label="Save"
+                    color={HUD.pink}
+                    onPress={() => {
+                      dispatch({ type: 'fixLocation', original: i.original, address: draft });
+                      setEditing(null);
+                    }}
+                  />
+                  <Button small label="Cancel" color={HUD.muted} onPress={() => setEditing(null)} />
+                </View>
+              ) : null}
+            </View>
           );
         })}
         <T muted size={11}>Map data © OpenStreetMap contributors. Addresses are looked up with OpenStreetMap Nominatim.</T>

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { INITIAL_STATE, reducer } from '@/data/state';
 import { HUSTLES } from '@/game/missions';
 
-import { createGeocoder, isPlace } from '../geocode';
+import { candidates, createGeocoder, isPlace } from '../geocode';
 import { directionsUrl, mapItems } from '../items';
 import { CITY, nightCity } from '../style';
 
@@ -84,5 +84,44 @@ describe('nightCity', () => {
     expect(out.layers[0].paint?.['background-color']).toBe(CITY.land);
     expect(out.layers[1].paint?.['fill-color']).toBe(CITY.water);
     expect(out.layers[2].paint?.['line-color']).toBe(CITY.highway);
+  });
+});
+
+describe('candidates', () => {
+  it('peels a venue name, country and postcode off a calendar location', () => {
+    expect(candidates("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toEqual([
+      "Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA",
+      '60 E Grand Ave, Chicago, IL 60611, USA',
+      '60 E Grand Ave, Chicago, IL',
+      "Joe's Steakhouse, Chicago, IL",
+    ]);
+  });
+  it('drops suite and unit numbers', () => {
+    expect(candidates('700 Old Hickory Blvd #204, Brentwood, TN 37027')).toEqual([
+      '700 Old Hickory Blvd #204, Brentwood, TN 37027',
+      '700 Old Hickory Blvd, Brentwood, TN 37027',
+      '700 Old Hickory Blvd, Brentwood, TN',
+    ]);
+    expect(candidates('1 Main St, Suite 300, Austin, TX')).toContain('1 Main St, Austin, TX');
+  });
+  it('tries venue + city when there is no street number', () => {
+    expect(candidates('Girl & the Goat, Chicago, IL, USA')).toEqual(['Girl & the Goat, Chicago, IL, USA', 'Girl & the Goat, Chicago, IL']);
+  });
+  it('falls back through candidates until one hits', async () => {
+    const deps = fakeDeps({ '60 E Grand Ave, Chicago, IL 60611, USA': [{ lat: '41.89', lon: '-87.62' }] });
+    const g = createGeocoder(deps);
+    expect(await g.geocode("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toEqual({ lat: 41.89, lng: -87.62 });
+    expect(deps.calls).toHaveBeenCalledTimes(2);
+  });
+  it('retries a miss after a day', async () => {
+    const deps = fakeDeps({});
+    const g = createGeocoder(deps);
+    await g.geocode('Somewhere odd');
+    const n = deps.calls.mock.calls.length;
+    await g.geocode('Somewhere odd');
+    expect(deps.calls.mock.calls.length).toBe(n);
+    await deps.sleep(86_400_001);
+    await g.geocode('Somewhere odd');
+    expect(deps.calls.mock.calls.length).toBeGreaterThan(n);
   });
 });

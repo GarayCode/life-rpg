@@ -5,10 +5,12 @@
  */
 export type LatLng = { lat: number; lng: number };
 
-const CACHE_KEY = 'life-rpg/geocode/v1';
+const CACHE_KEY = 'life-rpg/geocode/v2';
+/** Misses are retried after a day, in case the lookup service or the address improves. */
+const MISS_TTL_MS = 86_400_000;
 const MIN_GAP_MS = 1100;
 
-type Cache = Record<string, LatLng | null>;
+type Cache = Record<string, LatLng | { miss: number }>;
 
 export type GeocoderDeps = {
   fetch: typeof fetch;
@@ -31,6 +33,31 @@ export function isPlace(q: string): boolean {
   const s = q.trim();
   if (s.length < 3) return false;
   return !/^(https?:\/\/|zoom|google meet|microsoft teams|teams meeting|meet\.google|online|virtual|phone|call)/i.test(s);
+}
+
+/**
+ * Calendar locations often lead with a venue name ("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA"),
+ * which OpenStreetMap search can't match as a whole. Try the full text, then the street address part,
+ * then without the country and postcode, then the venue name with the city.
+ */
+const UNIT = /\s*(#\s*[\w-]+|\b(suite|ste|unit|apt|apartment|floor|fl|room|rm|bldg|building)\b\.?\s*#?\s*[\w-]+)\s*$/i;
+
+/** "700 Old Hickory Blvd #204" → "700 Old Hickory Blvd"; a segment that is only "Suite 5" disappears. */
+const dropUnit = (p: string) => p.replace(UNIT, '').trim();
+
+export function candidates(q: string): string[] {
+  const raw = q.split(',').map((p) => p.trim()).filter(Boolean);
+  const parts = raw.map(dropUnit).filter(Boolean);
+  const out = [q.trim(), parts.join(', ')];
+  const street = parts.findIndex((p) => /^\d+[a-z]?\s+\S/i.test(p));
+  if (street > 0) out.push(parts.slice(street).join(', '));
+  const base = street > 0 ? parts.slice(street) : parts;
+  const trimmed = base
+    .filter((p) => !/^(usa|united states( of america)?|us|canada)$/i.test(p))
+    .map((p) => p.replace(/\s+\d{5}(-\d{4})?$|\s+[A-Z]\d[A-Z]\s?\d[A-Z]\d$/i, '').trim());
+  out.push(trimmed.join(', '));
+  if (parts.length >= 3 && street > 0) out.push([parts[0], ...trimmed.slice(-2)].join(', '));
+  return [...new Set(out.filter((c) => c.length >= 3))];
 }
 
 export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
@@ -62,11 +89,23 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
   function geocode(query: string): Promise<LatLng | null> {
     const key = normalise(query);
     if (!isPlace(query)) return Promise.resolve(null);
-    if (key in cache) return Promise.resolve(cache[key]);
+    const cached = () => {
+      const c = cache[key];
+      if (!c) return undefined;
+      if ('miss' in c) return deps.now() - c.miss < MISS_TTL_MS ? null : undefined;
+      return c;
+    };
+    const now = cached();
+    if (now !== undefined) return Promise.resolve(now);
     const job = queue.then(async () => {
-      if (key in cache) return cache[key];
-      const hit = await lookup(query);
-      cache[key] = hit;
+      const again = cached();
+      if (again !== undefined) return again;
+      let hit: LatLng | null = null;
+      for (const c of candidates(query)) {
+        hit = await lookup(c);
+        if (hit) break;
+      }
+      cache[key] = hit ?? { miss: deps.now() };
       persist();
       return hit;
     });

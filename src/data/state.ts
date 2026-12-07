@@ -21,6 +21,8 @@ export type GameState = {
   stories: Story[];
   /** Hustles the player removed, as `id@date`, so they stay gone (calendar re-syncs included). */
   dismissed: string[];
+  /** Addresses the player corrected on the Map tab: original location text → what to look up. */
+  locationFixes: Record<string, string>;
   totalXp: number;
   cashHidden: boolean;
 };
@@ -36,6 +38,7 @@ export const INITIAL_STATE: GameState = {
   missions: [],
   stories: [],
   dismissed: [],
+  locationFixes: {},
   totalXp: 0,
   cashHidden: true,
 };
@@ -49,6 +52,7 @@ export type Action =
   | { type: 'logReputation'; entry: ReputationLog }
   | { type: 'reportHeat'; date: string; event: HeatEventType }
   | { type: 'acceptMission'; date: string; mission: MissionTemplate; optional?: boolean }
+  | { type: 'fixLocation'; original: string; address: string }
   | { type: 'dismissHustle'; date: string; id: string }
   | { type: 'importCalendar'; date: string; hustles: MissionTemplate[] }
   | { type: 'addStory'; date: string; title: string; stat: StatKey; chapters: string[] }
@@ -117,6 +121,13 @@ export function reducer(state: GameState, action: Action): GameState {
         missions: state.missions.map((m) => (m === target ? { ...m, status: 'completed' } : m)),
         totalXp: state.totalXp + xp,
       };
+    }
+    case 'fixLocation': {
+      const address = action.address.trim();
+      const fixes = { ...state.locationFixes };
+      if (address && address !== action.original) fixes[action.original] = address;
+      else delete fixes[action.original];
+      return { ...state, locationFixes: fixes };
     }
     case 'dismissHustle': {
       // Removing isn't failing: an accepted, unfinished hustle just disappears. Finished ones keep their XP.

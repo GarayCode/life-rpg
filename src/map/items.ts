@@ -6,7 +6,10 @@ import { isPlace } from './geocode';
 export type MapItem = {
   id: string;
   title: string;
+  /** What to look up: the player's correction if there is one, else the original text. */
   location: string;
+  /** The location as written in the calendar or hustle. */
+  original: string;
   stat: StatKey;
   startsAt?: string;
   source: 'calendar' | 'hustle';
@@ -21,7 +24,8 @@ export function mapItems(state: GameState, today: string): MapItem[] {
     .map((m) => ({
       id: m.id,
       title: m.title,
-      location: m.location as string,
+      location: state.locationFixes?.[m.location as string] ?? (m.location as string),
+      original: m.location as string,
       stat: m.stat,
       startsAt: m.startsAt,
       source: m.id.startsWith('cal:') ? 'calendar' : 'hustle',

@@ -77,3 +77,12 @@ describe('dismissHustle', () => {
     expect(s.dismissed).toEqual([`b@${D}`]);
   });
 });
+
+describe('fixLocation', () => {
+  it('stores and clears an address correction', () => {
+    let s = reducer(INITIAL_STATE, { type: 'fixLocation', original: 'Dinner spot', address: '1 Main St, Nashville, TN' });
+    expect(s.locationFixes).toEqual({ 'Dinner spot': '1 Main St, Nashville, TN' });
+    s = reducer(s, { type: 'fixLocation', original: 'Dinner spot', address: '' });
+    expect(s.locationFixes).toEqual({});
+  });
+});
