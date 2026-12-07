@@ -10,6 +10,9 @@ import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
+/** Accept and Done share one width so the column lines up. */
+const ACTION_WIDTH = 84;
+
 function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?: boolean; removable?: boolean }) {
   const { state, today, dispatch } = useGame();
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
@@ -28,13 +31,15 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
         <Button small label="Remove" color={HUD.muted} onPress={() => dispatch({ type: 'dismissHustle', date: today, id: m.id })} />
       ) : null}
       {!taken ? (
-        <Button small label="Accept" color={HUD.success} onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
+        <Button small width={ACTION_WIDTH} label="Accept" color={HUD.success} onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
       ) : taken.status === 'active' ? (
-        <Button small color={HUD.success} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
+        <Button small width={ACTION_WIDTH} color={HUD.success} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
       ) : (
-        <T color={HUD.success} bold>
-          Complete
-        </T>
+        <View style={{ width: ACTION_WIDTH, alignItems: 'center' }}>
+          <T color={HUD.success} bold>
+            Complete
+          </T>
+        </View>
       )}
     </View>
   );

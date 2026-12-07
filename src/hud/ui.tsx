@@ -35,13 +35,26 @@ export function Bar({ value, color, height = 10 }: { value: number; color: strin
   );
 }
 
-export function Button({ label, onPress, color = HUD.xp, small }: { label: string; onPress: () => void; color?: string; small?: boolean }) {
+export function Button({
+  label,
+  onPress,
+  color = HUD.xp,
+  small,
+  width,
+}: {
+  label: string;
+  onPress: () => void;
+  color?: string;
+  small?: boolean;
+  /** Fixed width, for rows of buttons that should line up. */
+  width?: number;
+}) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.button, small && styles.buttonSmall, { borderColor: color, opacity: pressed ? 0.6 : 1 }]}>
-      <Text style={[styles.buttonText, { color }]}>{label}</Text>
+      style={({ pressed }) => [styles.button, small && styles.buttonSmall, { borderColor: color, opacity: pressed ? 0.6 : 1 }, width ? { width, justifyContent: 'center' } : null]}>
+      <Text style={[styles.buttonText, { color, textAlign: 'center' }]}>{label}</Text>
     </Pressable>
   );
 }
