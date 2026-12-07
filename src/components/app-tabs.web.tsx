@@ -101,8 +101,8 @@ const styles = StyleSheet.create({
   innerNarrow: { paddingHorizontal: Spacing.two, gap: 0, justifyContent: 'space-between' },
   brandLogo: {
     marginRight: 'auto',
-    width: 69,
-    height: 40,
+    width: 74,
+    height: 48,
   },
   pressed: {
     opacity: 0.7,
