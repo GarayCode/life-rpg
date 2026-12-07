@@ -19,6 +19,8 @@ export type GameState = {
   heatEvents: HeatEvent[];
   missions: Mission[];
   stories: Story[];
+  /** Hustles the player removed, as `id@date`, so they stay gone (calendar re-syncs included). */
+  dismissed: string[];
   totalXp: number;
   cashHidden: boolean;
 };
@@ -33,6 +35,7 @@ export const INITIAL_STATE: GameState = {
   heatEvents: [],
   missions: [],
   stories: [],
+  dismissed: [],
   totalXp: 0,
   cashHidden: true,
 };
@@ -46,6 +49,7 @@ export type Action =
   | { type: 'logReputation'; entry: ReputationLog }
   | { type: 'reportHeat'; date: string; event: HeatEventType }
   | { type: 'acceptMission'; date: string; mission: MissionTemplate; optional?: boolean }
+  | { type: 'dismissHustle'; date: string; id: string }
   | { type: 'importCalendar'; date: string; hustles: MissionTemplate[] }
   | { type: 'addStory'; date: string; title: string; stat: StatKey; chapters: string[] }
   | { type: 'completeChapter'; date: string; storyId: string; chapterId: string }
@@ -114,18 +118,32 @@ export function reducer(state: GameState, action: Action): GameState {
         totalXp: state.totalXp + xp,
       };
     }
+    case 'dismissHustle': {
+      // Removing isn't failing: an accepted, unfinished hustle just disappears. Finished ones keep their XP.
+      const key = `${action.id}@${action.date}`;
+      const done = state.missions.some((m) => m.id === action.id && m.acceptedOn === action.date && m.status === 'completed');
+      if (done || state.dismissed.includes(key)) return state;
+      const weekAgo = addDays(action.date, -7);
+      return {
+        ...state,
+        dismissed: [...state.dismissed.filter((k) => k.slice(k.lastIndexOf('@') + 1) >= weekAgo), key],
+        missions: state.missions.filter((m) => !(m.id === action.id && m.acceptedOn === action.date && m.status === 'active')),
+      };
+    }
     case 'importCalendar': {
       // Calendar appointments arrive as optional hustles: tapping Done earns XP, forgetting never costs anything.
-      const incoming = new Set(action.hustles.map((h) => h.id));
+      const gone = new Set(state.dismissed);
+      const hustles = action.hustles.filter((h) => !gone.has(`${h.id}@${action.date}`));
+      const incoming = new Set(hustles.map((h) => h.id));
       const kept = state.missions.filter(
         (m) => !(m.id.startsWith('cal:') && m.acceptedOn === action.date && m.status === 'active' && !incoming.has(m.id)),
       );
       const have = new Set(kept.filter((m) => m.acceptedOn === action.date).map((m) => m.id));
-      const added: Mission[] = action.hustles
+      const added: Mission[] = hustles
         .filter((h) => !have.has(h.id))
         .map((h) => ({ ...h, acceptedOn: action.date, dueOn: action.date, status: 'active', optional: true }));
       const refreshed = kept.map((m) => {
-        const h = m.acceptedOn === action.date && m.status === 'active' ? action.hustles.find((x) => x.id === m.id) : undefined;
+        const h = m.acceptedOn === action.date && m.status === 'active' ? hustles.find((x) => x.id === m.id) : undefined;
         return h ? { ...m, title: h.title, startsAt: h.startsAt, stat: h.stat, xp: h.xp } : m;
       });
       return { ...state, missions: [...refreshed, ...added] };

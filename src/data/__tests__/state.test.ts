@@ -49,3 +49,31 @@ describe('optional missions', () => {
     expect(s.missions[0].status).toBe('failed');
   });
 });
+
+describe('dismissHustle', () => {
+  it('removes an accepted hustle without failing it', () => {
+    let s = reducer(INITIAL_STATE, { type: 'acceptMission', date: D, mission: HUSTLES[0] });
+    s = reducer(s, { type: 'dismissHustle', date: D, id: HUSTLES[0].id });
+    expect(s.missions).toHaveLength(0);
+    expect(s.dismissed).toEqual([`${HUSTLES[0].id}@${D}`]);
+  });
+  it('keeps completed hustles', () => {
+    let s = reducer(INITIAL_STATE, { type: 'acceptMission', date: D, mission: HUSTLES[0] });
+    s = reducer(s, { type: 'completeMission', date: D, id: HUSTLES[0].id });
+    s = reducer(s, { type: 'dismissHustle', date: D, id: HUSTLES[0].id });
+    expect(s.missions[0].status).toBe('completed');
+    expect(s.dismissed).toHaveLength(0);
+  });
+  it('stops removed calendar appointments coming back on the next sync', () => {
+    const appt = { ...HUSTLES[0], id: 'cal:x', startsAt: '2026-12-07T15:00:00Z' };
+    let s = reducer(INITIAL_STATE, { type: 'importCalendar', date: D, hustles: [appt] });
+    s = reducer(s, { type: 'dismissHustle', date: D, id: 'cal:x' });
+    s = reducer(s, { type: 'importCalendar', date: D, hustles: [appt] });
+    expect(s.missions).toHaveLength(0);
+  });
+  it('forgets removals older than a week', () => {
+    let s = reducer(INITIAL_STATE, { type: 'dismissHustle', date: '2026-11-20', id: 'a' });
+    s = reducer(s, { type: 'dismissHustle', date: D, id: 'b' });
+    expect(s.dismissed).toEqual([`b@${D}`]);
+  });
+});

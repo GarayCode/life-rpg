@@ -10,7 +10,7 @@ import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
-function MissionRow({ m, optional }: { m: MissionTemplate; optional?: boolean }) {
+function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?: boolean; removable?: boolean }) {
   const { state, today, dispatch } = useGame();
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
   return (
@@ -23,6 +23,9 @@ function MissionRow({ m, optional }: { m: MissionTemplate; optional?: boolean })
           {STAT_LABELS[m.stat]} · {m.xp} XP
         </T>
       </View>
+      {removable && taken?.status !== 'completed' ? (
+        <Button small label="Remove" color={HUD.muted} onPress={() => dispatch({ type: 'dismissHustle', date: today, id: m.id })} />
+      ) : null}
       {!taken ? (
         <Button small label="Accept" onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
       ) : taken.status === 'active' ? (
@@ -46,7 +49,7 @@ function CalendarHustles() {
   return (
     <View style={{ gap: 4 }}>
       {appointments.map((m) => (
-        <MissionRow key={m.id} m={m} />
+        <MissionRow key={m.id} m={m} removable />
       ))}
       {!cal.configured ? (
         <T muted size={12}>Add your Google client ID to import today's appointments (see Account).</T>
@@ -55,7 +58,7 @@ function CalendarHustles() {
           {cal.syncing
             ? 'Syncing Google Calendar…'
             : cal.lastSync
-              ? `Google Calendar synced automatically · ${cal.count} appointment${cal.count === 1 ? '' : 's'} today · ${formatTime(cal.lastSync)}`
+              ? `Google Calendar synced automatically · ${appointments.length} appointment${appointments.length === 1 ? '' : 's'} today · ${formatTime(cal.lastSync)}`
               : 'Google Calendar connected · syncs automatically'}
         </T>
       ) : (
@@ -179,9 +182,11 @@ export default function MissionsScreen() {
       <Panel title="Today's hustles">
         <T muted size={13}>Your appointments, plus picks for your weakest stat. Finish them before midnight.</T>
         <CalendarHustles />
-        {board.map((m) => (
-          <MissionRow key={m.id} m={m} />
-        ))}
+        {board
+          .filter((m) => !state.dismissed.includes(`${m.id}@${today}`))
+          .map((m) => (
+            <MissionRow key={m.id} m={m} removable />
+          ))}
       </Panel>
 
       <MyStory />
