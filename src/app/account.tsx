@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useGame } from '@/data/store';
 import { HUD } from '@/hud/palette';
 import { Button, Field, Panel, Screen, T } from '@/hud/ui';
+import { disconnectCalendar, syncCalendar, useCalendar } from '@/integrations/use-calendar';
 import { supabase } from '@/lib/supabase';
 
 function SignIn() {
@@ -36,6 +37,37 @@ function SignIn() {
   );
 }
 
+function GoogleCalendarPanel() {
+  const { dispatch } = useGame();
+  const cal = useCalendar();
+  return (
+    <Panel title="Google Calendar">
+      {!cal.supported ? (
+        <T muted size={13}>Calendar import works in the web app for now. The phone version arrives with the phone build.</T>
+      ) : !cal.configured ? (
+        <T muted size={13}>
+          Set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env.local to your Google OAuth client ID, then restart the app.
+        </T>
+      ) : cal.connected ? (
+        <>
+          <T>Connected (read-only). Today's appointments appear in Missions.</T>
+          <Button label="Disconnect" color={HUD.muted} onPress={disconnectCalendar} />
+        </>
+      ) : (
+        <>
+          <T muted size={13}>Read-only: Life RPG can see today's events but never changes your calendar.</T>
+          <Button label={cal.syncing ? 'Connecting…' : 'Connect Google Calendar'} onPress={() => syncCalendar(dispatch, true)} />
+        </>
+      )}
+      {cal.error ? (
+        <T size={12} color={HUD.heat}>
+          {cal.error}
+        </T>
+      ) : null}
+    </Panel>
+  );
+}
+
 export default function AccountScreen() {
   const { dispatch } = useGame();
   const [session, setSession] = useState<Session | null>(null);
@@ -57,6 +89,7 @@ export default function AccountScreen() {
       ) : (
         <SignIn />
       )}
+      <GoogleCalendarPanel />
       <Panel title="Data">
         <T muted size={13}>Clears everything logged on this device.</T>
         <Button label="Reset local data" color={HUD.heat} onPress={() => dispatch({ type: 'reset' })} />

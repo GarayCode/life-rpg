@@ -29,6 +29,15 @@ npm run typecheck
 
 Without keys the app runs fully on-device.
 
+## Google Calendar import (web)
+
+Today's appointments show up in Today's hustles as optional missions (read-only access).
+
+1. In Google Cloud, create a project, enable the Google Calendar API, set the OAuth consent screen to External / Testing and add yourself as a test user.
+2. Create an OAuth client ID of type Web application with authorised JavaScript origin `http://localhost:8081`.
+3. Put the client ID in `.env.local` as `EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID=...` and restart `npm run web`.
+4. Tap Import Google Calendar on the Missions tab (or Connect on Account).
+
 ## Layout
 
 | Path | What |

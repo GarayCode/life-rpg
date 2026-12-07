@@ -46,6 +46,7 @@ export type Action =
   | { type: 'logReputation'; entry: ReputationLog }
   | { type: 'reportHeat'; date: string; event: HeatEventType }
   | { type: 'acceptMission'; date: string; mission: MissionTemplate; optional?: boolean }
+  | { type: 'importCalendar'; date: string; hustles: MissionTemplate[] }
   | { type: 'addStory'; date: string; title: string; stat: StatKey; chapters: string[] }
   | { type: 'completeChapter'; date: string; storyId: string; chapterId: string }
   | { type: 'removeStory'; storyId: string }
@@ -112,6 +113,22 @@ export function reducer(state: GameState, action: Action): GameState {
         missions: state.missions.map((m) => (m === target ? { ...m, status: 'completed' } : m)),
         totalXp: state.totalXp + xp,
       };
+    }
+    case 'importCalendar': {
+      // Calendar appointments arrive as optional hustles: tapping Done earns XP, forgetting never costs anything.
+      const incoming = new Set(action.hustles.map((h) => h.id));
+      const kept = state.missions.filter(
+        (m) => !(m.id.startsWith('cal:') && m.acceptedOn === action.date && m.status === 'active' && !incoming.has(m.id)),
+      );
+      const have = new Set(kept.filter((m) => m.acceptedOn === action.date).map((m) => m.id));
+      const added: Mission[] = action.hustles
+        .filter((h) => !have.has(h.id))
+        .map((h) => ({ ...h, acceptedOn: action.date, dueOn: action.date, status: 'active', optional: true }));
+      const refreshed = kept.map((m) => {
+        const h = m.acceptedOn === action.date && m.status === 'active' ? action.hustles.find((x) => x.id === m.id) : undefined;
+        return h ? { ...m, title: h.title, startsAt: h.startsAt, stat: h.stat, xp: h.xp } : m;
+      });
+      return { ...state, missions: [...refreshed, ...added] };
     }
     case 'addStory': {
       const title = action.title.trim();

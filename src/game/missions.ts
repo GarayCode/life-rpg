@@ -2,7 +2,15 @@ import type { StatKey } from '@/hud/palette';
 
 export type MissionTier = 'hustle' | 'job' | 'heist' | 'story';
 
-export type MissionTemplate = { id: string; stat: StatKey; tier: MissionTier; title: string; xp: number };
+export type MissionTemplate = {
+  id: string;
+  stat: StatKey;
+  tier: MissionTier;
+  title: string;
+  xp: number;
+  /** Calendar hustles: when the appointment starts (ISO). */
+  startsAt?: string;
+};
 
 export type Mission = MissionTemplate & {
   acceptedOn: string;

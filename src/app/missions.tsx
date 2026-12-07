@@ -5,6 +5,8 @@ import { useGame } from '@/data/store';
 import { dailyBoard, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate } from '@/game/missions';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
+import { formatTime } from '@/integrations/google-calendar';
+import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
@@ -17,6 +19,7 @@ function MissionRow({ m, optional }: { m: MissionTemplate; optional?: boolean })
       <View style={{ flex: 1 }}>
         <T bold>{m.title}</T>
         <T muted size={12}>
+          {m.startsAt ? `${formatTime(m.startsAt)} · Calendar · ` : ''}
           {STAT_LABELS[m.stat]} · {m.xp} XP
         </T>
       </View>
@@ -29,6 +32,44 @@ function MissionRow({ m, optional }: { m: MissionTemplate; optional?: boolean })
           Complete
         </T>
       )}
+    </View>
+  );
+}
+
+function CalendarHustles() {
+  const { state, today, dispatch } = useGame();
+  const cal = useCalendar();
+  const appointments = state.missions
+    .filter((m) => m.id.startsWith('cal:') && m.acceptedOn === today)
+    .sort((a, b) => (a.startsAt ?? '').localeCompare(b.startsAt ?? ''));
+  if (!cal.supported) return null;
+  return (
+    <View style={{ gap: 4 }}>
+      {appointments.map((m) => (
+        <MissionRow key={m.id} m={m} />
+      ))}
+      {!cal.configured ? (
+        <T muted size={12}>Add your Google client ID to import today's appointments (see Account).</T>
+      ) : (
+        <View style={styles.row}>
+          <Button
+            small
+            color={HUD.reputation}
+            label={cal.syncing ? 'Syncing…' : appointments.length ? 'Refresh calendar' : 'Import Google Calendar'}
+            onPress={() => syncCalendar(dispatch, !cal.lastSync)}
+          />
+          {cal.lastSync ? (
+            <T muted size={12}>
+              {cal.count} appointment{cal.count === 1 ? '' : 's'} today
+            </T>
+          ) : null}
+        </View>
+      )}
+      {cal.error ? (
+        <T size={12} color={HUD.heat}>
+          {cal.error}
+        </T>
+      ) : null}
     </View>
   );
 }
@@ -137,7 +178,8 @@ export default function MissionsScreen() {
   return (
     <Screen>
       <Panel title="Today's hustles">
-        <T muted size={13}>Picked for your weakest stat. Finish them before midnight.</T>
+        <T muted size={13}>Your appointments, plus picks for your weakest stat. Finish them before midnight.</T>
+        <CalendarHustles />
         {board.map((m) => (
           <MissionRow key={m.id} m={m} />
         ))}
