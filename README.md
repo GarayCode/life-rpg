@@ -1,56 +1,43 @@
-# Welcome to your Expo app 👋
+# Life RPG
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Your real life as an open-city RPG. Four stats (Health, Money, Skills, Reputation) are computed from synced and logged data; missions push them up, Heat pulls XP down.
 
-## Get started
+One TypeScript codebase for iOS, Android and web (Expo + Expo Router), with Supabase as the backend.
 
-1. Install dependencies
+## Status: M0 Foundations
 
-   ```bash
-   npm install
-   ```
+- Stat engine (`src/engine`): pure, tested functions for all four stats, Heat, skill levels and Rank. Same code will run in the nightly server job.
+- HUD, Missions, Log and Account screens; data saved on the device.
+- Supabase schema with Row Level Security (`supabase/migrations`), email sign-in link when keys are set.
 
-2. Start the app
+Next: M1 Health sync (HealthKit, Health Connect), M2 Money (Plaid), M3 Skills and Reputation, M4 private beta, M5 public release.
 
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Run it
 
 ```bash
-npm run reset-project
+npm install
+npm run web        # or: npm run ios / npm run android (Expo Go is fine until M1 adds native modules)
+npm test           # stat engine and mission tests
+npm run typecheck
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+## Supabase (optional for now)
 
-### Other setup steps
+1. Create a project at supabase.com.
+2. Apply `supabase/migrations/*.sql` (Supabase CLI: `supabase db push`, or paste into the SQL editor).
+3. Copy `.env.example` to `.env.local` and fill in the project URL and anon key.
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+Without keys the app runs fully on-device.
 
-## Learn more
+## Layout
 
-To learn more about developing your project with Expo, look at the following resources:
+| Path | What |
+| --- | --- |
+| `src/engine` | Stat formulas, Heat, skills, Rank (no platform imports) |
+| `src/game` | Mission pool and the daily mission board |
+| `src/data` | Local game state, reducer, persistence, stat computation |
+| `src/hud` | HUD palette and UI kit |
+| `src/app` | Screens (Expo Router) |
+| `supabase/migrations` | Database schema and RLS policies |
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
-
-## Join the community
-
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+The theme, names and art are original; nothing is taken from existing games.

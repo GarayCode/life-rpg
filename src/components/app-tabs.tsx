@@ -1,31 +1,32 @@
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useColorScheme } from 'react-native';
 
-import { Colors } from '@/constants/theme';
+import { HUD } from '@/hud/palette';
+
+// TODO(M0 art pass): replace the starter PNGs with original HUD icons.
+const homeIcon = require('@/assets/images/tabIcons/home.png');
+const exploreIcon = require('@/assets/images/tabIcons/explore.png');
 
 export default function AppTabs() {
-  const scheme = useColorScheme();
-  const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
-
   return (
     <NativeTabs
-      backgroundColor={colors.background}
-      indicatorColor={colors.backgroundElement}
-      labelStyle={{ selected: { color: colors.text } }}>
+      backgroundColor={HUD.panel}
+      indicatorColor={HUD.panelEdge}
+      labelStyle={{ default: { color: HUD.muted }, selected: { color: HUD.text } }}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/home.png')}
-          renderingMode="template"
-        />
+        <NativeTabs.Trigger.Label>HUD</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon src={homeIcon} renderingMode="template" />
       </NativeTabs.Trigger>
-
-      <NativeTabs.Trigger name="explore">
-        <NativeTabs.Trigger.Label>Explore</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon
-          src={require('@/assets/images/tabIcons/explore.png')}
-          renderingMode="template"
-        />
+      <NativeTabs.Trigger name="missions">
+        <NativeTabs.Trigger.Label>Missions</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon src={exploreIcon} renderingMode="template" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="log">
+        <NativeTabs.Trigger.Label>Log</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon src={exploreIcon} renderingMode="template" />
+      </NativeTabs.Trigger>
+      <NativeTabs.Trigger name="account">
+        <NativeTabs.Trigger.Label>Account</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Icon src={homeIcon} renderingMode="template" />
       </NativeTabs.Trigger>
     </NativeTabs>
   );
