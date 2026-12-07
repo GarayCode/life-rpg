@@ -13,6 +13,8 @@ export const HUD = {
   /** Done / complete states, kept apart from stat colours. */
   success: '#3DDC84',
   xp: '#FF8A3D',
+  /** Create buttons: + Add Hustle, + Add Mission. */
+  pink: '#FF2D95',
 } as const;
 
 export type StatKey = 'health' | 'money' | 'skills' | 'reputation';

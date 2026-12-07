@@ -111,6 +111,50 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
   );
 }
 
+const HUSTLE_SIZES = [
+  { label: 'Quick', xp: 25 },
+  { label: 'Solid', xp: 40 },
+  { label: 'Big', xp: 60 },
+];
+
+/** Your own one-off hustle for today. It counts like any accepted hustle: finish it or remove it. */
+function AddHustle() {
+  const { today, dispatch } = useGame();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const [stat, setStat] = useState<StatKey>('health');
+  const [xp, setXp] = useState(40);
+  if (!open) return <Button label="+ Add Hustle" color={HUD.pink} onPress={() => setOpen(true)} />;
+  const add = () => {
+    const name = title.trim();
+    if (name) {
+      const id = `custom:${Date.now().toString(36)}`;
+      dispatch({ type: 'acceptMission', date: today, mission: { id, stat, tier: 'hustle', title: name, xp } });
+    }
+    setTitle('');
+    setOpen(false);
+  };
+  return (
+    <View style={{ gap: 10, paddingTop: 4 }}>
+      <Field label="Hustle" placeholder="Meal prep for the week" value={title} onChangeText={setTitle} />
+      <View style={styles.row}>
+        {STAT_KEYS.map((k) => (
+          <Button key={k} small label={STAT_LABELS[k]} color={stat === k ? HUD[k] : HUD.muted} onPress={() => setStat(k)} />
+        ))}
+      </View>
+      <View style={styles.row}>
+        {HUSTLE_SIZES.map((s) => (
+          <Button key={s.xp} small label={`${s.label} · ${s.xp} XP`} color={xp === s.xp ? HUD.xp : HUD.muted} onPress={() => setXp(s.xp)} />
+        ))}
+      </View>
+      <View style={styles.row}>
+        <Button small label="Add hustle" color={HUD.pink} onPress={add} />
+        <Button small label="Cancel" color={HUD.muted} onPress={() => setOpen(false)} />
+      </View>
+    </View>
+  );
+}
+
 function MyStory() {
   const { state, today, dispatch } = useGame();
   const [adding, setAdding] = useState(false);
@@ -159,7 +203,7 @@ function MyStory() {
       {adding ? (
         <NewStoryForm onDone={() => setAdding(false)} />
       ) : (
-        <Button label="+ Add Mission" onPress={() => setAdding(true)} />
+        <Button label="+ Add Mission" color={HUD.pink} onPress={() => setAdding(true)} />
       )}
     </Panel>
   );
@@ -176,6 +220,7 @@ export default function MissionsScreen() {
   const board = dailyBoard(today, scores);
   const optional = optionalBoard(today, scores);
   const history = state.missions.filter((m) => m.acceptedOn !== today).slice(-10).reverse();
+  const custom = state.missions.filter((m) => m.id.startsWith('custom:') && m.acceptedOn === today);
 
   return (
     <Screen>
@@ -187,6 +232,10 @@ export default function MissionsScreen() {
           .map((m) => (
             <MissionRow key={m.id} m={m} removable />
           ))}
+        {custom.map((m) => (
+          <MissionRow key={m.id} m={m} removable />
+        ))}
+        <AddHustle />
       </Panel>
 
       <MyStory />
