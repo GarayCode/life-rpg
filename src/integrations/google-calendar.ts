@@ -10,6 +10,7 @@ export type CalendarEvent = {
   /** ISO date-time; absent for all-day events. */
   start?: string;
   end?: string;
+  location?: string;
   allDay: boolean;
   declined: boolean;
   cancelled: boolean;
@@ -20,6 +21,7 @@ type ApiEvent = {
   id: string;
   status?: string;
   summary?: string;
+  location?: string;
   start?: { dateTime?: string; date?: string };
   end?: { dateTime?: string; date?: string };
   attendees?: { self?: boolean; responseStatus?: string }[];
@@ -31,6 +33,7 @@ export function parseEvent(e: ApiEvent): CalendarEvent {
     title: (e.summary ?? '').trim() || 'Untitled event',
     start: e.start?.dateTime,
     end: e.end?.dateTime,
+    location: e.location?.trim() || undefined,
     allDay: !e.start?.dateTime,
     declined: !!e.attendees?.some((a) => a.self && a.responseStatus === 'declined'),
     cancelled: e.status === 'cancelled',
@@ -94,5 +97,6 @@ export function eventsToHustles(events: CalendarEvent[]): MissionTemplate[] {
       title: e.title,
       xp: xpForEvent(e),
       startsAt: e.start,
+      ...(e.location ? { location: e.location } : {}),
     }));
 }

@@ -7,7 +7,7 @@ import {
   TabListProps,
 } from 'expo-router/ui';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, useColorScheme, View, StyleSheet } from 'react-native';
+import { Pressable, useColorScheme, useWindowDimensions, View, StyleSheet } from 'react-native';
 
 import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
 
@@ -26,6 +26,9 @@ export default function AppTabs() {
           </TabTrigger>
           <TabTrigger name="missions" href="/missions" asChild>
             <TabButton>Missions</TabButton>
+          </TabTrigger>
+          <TabTrigger name="map" href="/map" asChild>
+            <TabButton>Map</TabButton>
           </TabTrigger>
           <TabTrigger name="log" href="/log" asChild>
             <TabButton>Log</TabButton>
@@ -54,13 +57,15 @@ export function TabButton({ children, isFocused, ref: _ref, ...props }: TabTrigg
 }
 
 export function CustomTabList(props: TabListProps) {
+  const { width } = useWindowDimensions();
+  const narrow = width < 560;
   const scheme = useColorScheme();
   const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
 
   return (
     <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        <ThemedText type="smallBold" style={styles.brandText}>
+      <ThemedView type="backgroundElement" style={[styles.innerContainer, narrow && styles.innerNarrow]}>
+        <ThemedText type="smallBold" style={[styles.brandText, narrow && { display: 'none' }]}>
           LIFE RPG
         </ThemedText>
 
@@ -90,6 +95,7 @@ const styles = StyleSheet.create({
     gap: Spacing.two,
     maxWidth: MaxContentWidth,
   },
+  innerNarrow: { paddingHorizontal: Spacing.two, gap: 0, justifyContent: 'space-between' },
   brandText: {
     marginRight: 'auto',
   },

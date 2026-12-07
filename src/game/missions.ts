@@ -10,6 +10,8 @@ export type MissionTemplate = {
   xp: number;
   /** Calendar hustles: when the appointment starts (ISO). */
   startsAt?: string;
+  /** Address or place name, shown on the Map tab. */
+  location?: string;
 };
 
 export type Mission = MissionTemplate & {

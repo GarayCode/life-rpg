@@ -21,6 +21,7 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
         <T muted size={12}>
           {m.startsAt ? `${formatTime(m.startsAt)} · Calendar · ` : ''}
           {STAT_LABELS[m.stat]} · {m.xp} XP
+          {m.location ? ` · ${m.location}` : ''}
         </T>
       </View>
       {removable && taken?.status !== 'completed' ? (
@@ -124,19 +125,23 @@ function AddHustle() {
   const [title, setTitle] = useState('');
   const [stat, setStat] = useState<StatKey>('health');
   const [xp, setXp] = useState(40);
+  const [location, setLocation] = useState('');
   if (!open) return <Button label="+ Add Hustle" color={HUD.pink} onPress={() => setOpen(true)} />;
   const add = () => {
     const name = title.trim();
     if (name) {
       const id = `custom:${Date.now().toString(36)}`;
-      dispatch({ type: 'acceptMission', date: today, mission: { id, stat, tier: 'hustle', title: name, xp } });
+      const place = location.trim();
+      dispatch({ type: 'acceptMission', date: today, mission: { id, stat, tier: 'hustle', title: name, xp, ...(place ? { location: place } : {}) } });
     }
     setTitle('');
+    setLocation('');
     setOpen(false);
   };
   return (
     <View style={{ gap: 10, paddingTop: 4 }}>
       <Field label="Hustle" placeholder="Meal prep for the week" value={title} onChangeText={setTitle} />
+      <Field label="Address or place (optional, shows on Map)" placeholder="123 Main St, Chicago" value={location} onChangeText={setLocation} />
       <View style={styles.row}>
         {STAT_KEYS.map((k) => (
           <Button key={k} small label={STAT_LABELS[k]} color={stat === k ? HUD[k] : HUD.muted} onPress={() => setStat(k)} />

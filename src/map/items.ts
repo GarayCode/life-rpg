@@ -1,0 +1,34 @@
+import type { GameState } from '@/data/state';
+import type { StatKey } from '@/hud/palette';
+
+import { isPlace } from './geocode';
+
+export type MapItem = {
+  id: string;
+  title: string;
+  location: string;
+  stat: StatKey;
+  startsAt?: string;
+  source: 'calendar' | 'hustle';
+  done: boolean;
+};
+
+/** Today's hustles and appointments that name a place. */
+export function mapItems(state: GameState, today: string): MapItem[] {
+  return state.missions
+    .filter((m) => m.acceptedOn === today && m.location && isPlace(m.location) && m.status !== 'lapsed' && m.status !== 'failed')
+    .sort((a, b) => Number(!a.startsAt) - Number(!b.startsAt) || (a.startsAt ?? '').localeCompare(b.startsAt ?? ''))
+    .map((m) => ({
+      id: m.id,
+      title: m.title,
+      location: m.location as string,
+      stat: m.stat,
+      startsAt: m.startsAt,
+      source: m.id.startsWith('cal:') ? 'calendar' : 'hustle',
+      done: m.status === 'completed',
+    }));
+}
+
+export function directionsUrl(location: string): string {
+  return `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(location)}`;
+}

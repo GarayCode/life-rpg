@@ -46,6 +46,7 @@ Today's appointments show up in Today's hustles as optional missions (read-only 
 | `src/game` | Mission pool and the daily mission board |
 | `src/data` | Local game state, reducer, persistence, stat computation |
 | `src/hud` | HUD palette and UI kit |
+| `src/map` | Map tab: MapLibre night-city style over OpenStreetMap tiles, Nominatim geocoding with a local cache |
 | `src/app` | Screens (Expo Router) |
 | `supabase/migrations` | Database schema and RLS policies |
 
