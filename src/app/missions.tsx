@@ -26,9 +26,9 @@ function MissionRow({ m, optional }: { m: MissionTemplate; optional?: boolean })
       {!taken ? (
         <Button small label="Accept" onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
       ) : taken.status === 'active' ? (
-        <Button small color={HUD.health} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
+        <Button small color={HUD.success} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
       ) : (
-        <T color={HUD.health} bold>
+        <T color={HUD.success} bold>
           Complete
         </T>
       )}
@@ -202,7 +202,7 @@ export default function MissionsScreen() {
               {m.acceptedOn} · {m.title}
               {m.optional ? ' (optional)' : ''}
             </T>
-            <T size={13} color={m.status === 'completed' ? HUD.health : m.status === 'failed' ? HUD.heat : HUD.muted}>
+            <T size={13} color={m.status === 'completed' ? HUD.success : m.status === 'failed' ? HUD.heat : HUD.muted}>
               {m.status}
             </T>
           </View>
