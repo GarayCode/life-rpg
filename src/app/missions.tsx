@@ -61,7 +61,7 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
       ))}
       <View style={styles.row}>
         <Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, ''])} />
-        <Button small label="Start story" color={HUD[stat]} onPress={save} />
+        <Button small label="Start mission" color={HUD[stat]} onPress={save} />
         <Button small label="Cancel" color={HUD.muted} onPress={onDone} />
       </View>
     </View>
