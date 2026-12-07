@@ -27,7 +27,7 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
         <Button small label="Remove" color={HUD.muted} onPress={() => dispatch({ type: 'dismissHustle', date: today, id: m.id })} />
       ) : null}
       {!taken ? (
-        <Button small label="Accept" onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
+        <Button small label="Accept" color={HUD.success} onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
       ) : taken.status === 'active' ? (
         <Button small color={HUD.success} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
       ) : (
