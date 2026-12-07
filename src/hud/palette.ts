@@ -5,7 +5,7 @@ export const HUD = {
   panelEdge: '#252B3A',
   text: '#F2F4F8',
   muted: '#8B93A7',
-  health: '#FF7A7A',
+  health: '#E03C3C',
   money: '#2EE86B',
   skills: '#4FA3FF',
   reputation: '#C77DFF',
