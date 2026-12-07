@@ -82,7 +82,7 @@ export const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 16, paddingTop: Platform.OS === 'web' ? 88 : 16, paddingBottom: BottomTabInset + 96, alignItems: 'center' },
   column: { width: '100%', maxWidth: MaxContentWidth, gap: 12 },
   panel: { backgroundColor: HUD.panel, borderColor: HUD.panelEdge, borderWidth: 1, borderRadius: 12, padding: 14, gap: 10 },
-  panelTitle: { color: HUD.text, fontFamily: HEADER_FONT, fontSize: 20, letterSpacing: 1 },
+  panelTitle: { color: HUD.header, fontFamily: HEADER_FONT, fontSize: 20, letterSpacing: 1 },
   barTrack: { backgroundColor: HUD.panelEdge, borderRadius: 6, overflow: 'hidden' },
   button: { borderWidth: 1.5, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center' },
   buttonSmall: { paddingVertical: 6, paddingHorizontal: 10 },

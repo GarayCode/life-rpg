@@ -15,6 +15,8 @@ export const HUD = {
   xp: '#FF8A3D',
   /** Create buttons: + Add Hustle, + Add Mission. */
   pink: '#FF2D95',
+  /** Section header text. */
+  header: '#FFDF80',
 } as const;
 
 /** Section headers: Anton (Google Fonts, SIL Open Font License). */
