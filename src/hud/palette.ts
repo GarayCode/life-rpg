@@ -9,7 +9,7 @@ export const HUD = {
   money: '#2EE86B',
   skills: '#4FA3FF',
   reputation: '#C77DFF',
-  heat: '#FF4D5E',
+  heat: '#FF6B00',
   /** Done / complete states, kept apart from stat colours. */
   success: '#3DDC84',
   xp: '#FF8A3D',
