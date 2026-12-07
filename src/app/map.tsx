@@ -43,7 +43,21 @@ export default function MapScreen() {
     () => items.flatMap((i) => (coords[i.location] ? [{ ...i, at: coords[i.location] as LatLng }] : [])),
     [items, coords],
   );
-  const route = useRoute(placed, me);
+  const [home, setHome] = useState<LatLng | null>(null);
+  useEffect(() => {
+    let live = true;
+    if (!state.homeAddress) return setHome(null);
+    geocoder
+      .geocode(state.homeAddress)
+      .then((at) => live && setHome(at))
+      .catch(() => live && setHome(null));
+    return () => {
+      live = false;
+    };
+  }, [state.homeAddress]);
+  // The route starts from where you are; if you haven't shared your location, from home.
+  const start = me ?? home;
+  const route = useRoute(placed, start);
   const numbered: PlacedItem[] = useMemo(() => {
     const no = new Map(route.plan?.order.map((id, n) => [id, n + 1]) ?? []);
     return placed.map((p) => (no.has(p.id) ? { ...p, stopNo: no.get(p.id) } : p));
@@ -65,7 +79,7 @@ export default function MapScreen() {
   return (
     <Screen>
       <Panel title="Map">
-        <CityMap items={numbered} me={me} focusId={focusId} routeLine={route.line} />
+        <CityMap items={numbered} me={me} home={home} focusId={focusId} routeLine={route.line} />
         <View style={[styles.row, { justifyContent: 'space-between' }]}>
           <View style={[styles.row, { gap: 12 }]}>
             {STATS.map((k) => (
@@ -92,7 +106,13 @@ export default function MapScreen() {
             Appointments keep their times; flexible stops go where they add the least driving. Drive times use typical road speeds, not
             live traffic.
           </T>
-          {!me ? <T muted size={12}>Tap "Show my location" to start the route from where you are.</T> : null}
+          <T muted size={12}>
+            {me
+              ? 'Starting from your current location.'
+              : home
+                ? 'Starting from home. Tap "Show my location" to start from where you are.'
+                : 'Tap "Show my location", or add your home on the Account tab, to plan from a starting point.'}
+          </T>
           {route.plan.order.map((id, n) => {
             const stop = byId.get(id);
             const leg = route.plan?.legs[n];
@@ -134,7 +154,7 @@ export default function MapScreen() {
             color={HUD.pink}
             onPress={() => {
               const addrs = (route.plan?.order ?? []).map((id) => byId.get(id)?.location).filter((a): a is string => !!a);
-              if (addrs.length) Linking.openURL(googleMapsRoute(addrs, me ?? undefined));
+              if (addrs.length) Linking.openURL(googleMapsRoute(addrs, start ?? undefined));
             }}
           />
         </Panel>

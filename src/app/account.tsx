@@ -68,6 +68,32 @@ function GoogleCalendarPanel() {
   );
 }
 
+function HomePanel() {
+  const { state, dispatch } = useGame();
+  const [address, setAddress] = useState(state.homeAddress);
+  useEffect(() => setAddress(state.homeAddress), [state.homeAddress]);
+  const dirty = address.trim() !== state.homeAddress;
+  return (
+    <Panel title="Home">
+      <Field
+        label="Home address"
+        value={address}
+        onChangeText={setAddress}
+        placeholder="123 Main St, City, ST"
+        autoComplete="street-address"
+        onSubmitEditing={() => dispatch({ type: 'setHome', address })}
+      />
+      <Button label="Save home" color={HUD.pink} onPress={() => dispatch({ type: 'setHome', address })} />
+      {state.homeAddress && !dirty ? (
+        <T muted size={13}>Marked on the Map. Routes start here when your location isn't shared.</T>
+      ) : null}
+      {state.homeAddress ? (
+        <Button label="Clear" small color={HUD.muted} onPress={() => dispatch({ type: 'setHome', address: '' })} />
+      ) : null}
+    </Panel>
+  );
+}
+
 export default function AccountScreen() {
   const { dispatch } = useGame();
   const [session, setSession] = useState<Session | null>(null);
@@ -89,6 +115,7 @@ export default function AccountScreen() {
       ) : (
         <SignIn />
       )}
+      <HomePanel />
       <GoogleCalendarPanel />
       <Panel title="Data">
         <T muted size={13}>Clears everything logged on this device.</T>

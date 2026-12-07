@@ -23,6 +23,8 @@ export type GameState = {
   dismissed: string[];
   /** Addresses the player corrected on the Map tab: original location text → what to look up. */
   locationFixes: Record<string, string>;
+  /** Home address from the Account tab; marked on the Map and used as the route start. */
+  homeAddress: string;
   totalXp: number;
   cashHidden: boolean;
 };
@@ -39,6 +41,7 @@ export const INITIAL_STATE: GameState = {
   stories: [],
   dismissed: [],
   locationFixes: {},
+  homeAddress: '',
   totalXp: 0,
   cashHidden: true,
 };
@@ -52,6 +55,7 @@ export type Action =
   | { type: 'logReputation'; entry: ReputationLog }
   | { type: 'reportHeat'; date: string; event: HeatEventType }
   | { type: 'acceptMission'; date: string; mission: MissionTemplate; optional?: boolean }
+  | { type: 'setHome'; address: string }
   | { type: 'fixLocation'; original: string; address: string }
   | { type: 'dismissHustle'; date: string; id: string }
   | { type: 'importCalendar'; date: string; hustles: MissionTemplate[] }
@@ -122,6 +126,8 @@ export function reducer(state: GameState, action: Action): GameState {
         totalXp: state.totalXp + xp,
       };
     }
+    case 'setHome':
+      return { ...state, homeAddress: action.address.trim() };
     case 'fixLocation': {
       const address = action.address.trim();
       const fixes = { ...state.locationFixes };

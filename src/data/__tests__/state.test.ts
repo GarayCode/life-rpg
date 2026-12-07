@@ -85,4 +85,11 @@ describe('fixLocation', () => {
     s = reducer(s, { type: 'fixLocation', original: 'Dinner spot', address: '' });
     expect(s.locationFixes).toEqual({});
   });
+
+  it('saves and clears the home address', () => {
+    let s = reducer(INITIAL_STATE, { type: 'setHome', address: '  1 Main St, Nashville, TN ' });
+    expect(s.homeAddress).toBe('1 Main St, Nashville, TN');
+    s = reducer(s, { type: 'setHome', address: '' });
+    expect(s.homeAddress).toBe('');
+  });
 });

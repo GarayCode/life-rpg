@@ -95,6 +95,44 @@ function popupEl(item: PlacedItem): HTMLElement {
   return box;
 }
 
+function homeEl(): HTMLElement {
+  const el = document.createElement('div');
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', 'Home');
+  Object.assign(el.style, { position: 'relative', width: '22px', height: '22px' });
+  const icon = document.createElement('div');
+  icon.textContent = '⌂';
+  Object.assign(icon.style, {
+    position: 'absolute',
+    inset: '0',
+    display: 'grid',
+    placeItems: 'center',
+    borderRadius: '6px',
+    background: HUD.text,
+    color: HUD.bg,
+    font: '700 16px system-ui, sans-serif',
+    boxShadow: `0 0 12px ${HUD.text}`,
+  });
+  const tag = document.createElement('div');
+  tag.textContent = 'HOME';
+  Object.assign(tag.style, {
+    position: 'absolute',
+    left: '28px',
+    top: '50%',
+    transform: 'translateY(-50%)',
+    padding: '2px 7px',
+    borderRadius: '6px',
+    background: 'rgba(11,13,18,0.88)',
+    border: `1px solid ${HUD.text}`,
+    color: HUD.text,
+    font: `15px ${HEADER_FONT}, system-ui, sans-serif`,
+    letterSpacing: '0.5px',
+    pointerEvents: 'none',
+  });
+  el.append(icon, tag);
+  return el;
+}
+
 function meEl(): HTMLElement {
   const el = document.createElement('div');
   el.setAttribute('aria-label', 'You are here');
@@ -111,11 +149,12 @@ function meEl(): HTMLElement {
 
 const EMPTY_LINE = { type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: [] as [number, number][] } };
 
-export function CityMap({ items, me, focusId, routeLine }: CityMapProps) {
+export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const markers = useRef<Map<string, maplibregl.Marker>>(new Map());
   const meMarker = useRef<maplibregl.Marker | null>(null);
+  const homeMarker = useRef<maplibregl.Marker | null>(null);
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -175,14 +214,17 @@ export function CityMap({ items, me, focusId, routeLine }: CityMapProps) {
     meMarker.current?.remove();
     meMarker.current = me ? new maplibregl.Marker({ element: meEl() }).setLngLat([me.lng, me.lat]).addTo(m) : null;
 
-    const points = [...items.map((i) => i.at), ...(me ? [me] : [])];
+    homeMarker.current?.remove();
+    homeMarker.current = home ? new maplibregl.Marker({ element: homeEl() }).setLngLat([home.lng, home.lat]).addTo(m) : null;
+
+    const points = [...items.map((i) => i.at), ...(me ? [me] : []), ...(home ? [home] : [])];
     if (points.length === 1) m.flyTo({ center: [points[0].lng, points[0].lat], zoom: 14 });
     else if (points.length > 1) {
       const b = new maplibregl.LngLatBounds();
       points.forEach((p) => b.extend([p.lng, p.lat]));
       m.fitBounds(b, { padding: 60, maxZoom: 15 });
     }
-  }, [items, me, ready]);
+  }, [items, me, home, ready]);
 
   useEffect(() => {
     const m = map.current;

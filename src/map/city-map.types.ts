@@ -7,6 +7,7 @@ export type PlacedItem = MapItem & { at: LatLng; stopNo?: number };
 export type CityMapProps = {
   items: PlacedItem[];
   me: LatLng | null;
+  home: LatLng | null;
   /** Item to fly to and open. */
   focusId: string | null;
   /** Planned route along the roads, as [lng, lat] pairs. */
