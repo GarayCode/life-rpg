@@ -41,6 +41,7 @@ export function Button({
   color = HUD.xp,
   small,
   width,
+  filled,
 }: {
   label: string;
   onPress: () => void;
@@ -48,13 +49,15 @@ export function Button({
   small?: boolean;
   /** Fixed width, for rows of buttons that should line up. */
   width?: number;
+  /** Solid background in `color` with white text. */
+  filled?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.button, small && styles.buttonSmall, { borderColor: color, opacity: pressed ? 0.6 : 1 }, width ? { width, justifyContent: 'center' } : null]}>
-      <Text style={[styles.buttonText, { color, textAlign: 'center' }]}>{label}</Text>
+      style={({ pressed }) => [styles.button, small && styles.buttonSmall, { borderColor: color, opacity: pressed ? 0.6 : 1 }, filled ? { backgroundColor: color } : null, width ? { width, justifyContent: 'center' } : null]}>
+      <Text style={[styles.buttonText, { color: filled ? '#FFFFFF' : color, textAlign: 'center' }]}>{label}</Text>
     </Pressable>
   );
 }

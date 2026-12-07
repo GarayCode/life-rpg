@@ -131,7 +131,7 @@ function AddHustle() {
   const [stat, setStat] = useState<StatKey>('health');
   const [xp, setXp] = useState(40);
   const [location, setLocation] = useState('');
-  if (!open) return <Button label="+ Add Hustle" color={HUD.pink} onPress={() => setOpen(true)} />;
+  if (!open) return <Button label="+ Add Hustle" color={HUD.pink} filled onPress={() => setOpen(true)} />;
   const add = () => {
     const name = title.trim();
     if (name) {
