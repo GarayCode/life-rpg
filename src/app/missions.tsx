@@ -116,7 +116,7 @@ function MyStory() {
       {adding ? (
         <NewStoryForm onDone={() => setAdding(false)} />
       ) : (
-        <Button label="+ New story" onPress={() => setAdding(true)} />
+        <Button label="+ Add Mission" onPress={() => setAdding(true)} />
       )}
     </Panel>
   );
