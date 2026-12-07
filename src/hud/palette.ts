@@ -17,6 +17,8 @@ export const HUD = {
   pink: '#FF2D95',
   /** Section header text. */
   header: '#FFDF80',
+  /** Accept and Done buttons. */
+  action: '#E6FFA3',
 } as const;
 
 /** Section headers: Anton (Google Fonts, SIL Open Font License). */
