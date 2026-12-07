@@ -12,22 +12,47 @@ import { BASE_STYLE_URL, CITY, nightCity } from './style';
 
 const US_CENTER: [number, number] = [-96, 38.5];
 
-/** Marker built with DOM APIs only (no HTML strings), so event titles can't inject markup. */
+/**
+ * Marker built with DOM APIs only (no HTML strings), so event titles can't inject markup.
+ * The dot is the anchor; the time tag floats to its right without shifting the pin.
+ */
 function markerEl(item: PlacedItem): HTMLElement {
   const color = HUD[item.stat];
   const el = document.createElement('div');
   el.setAttribute('role', 'img');
-  el.setAttribute('aria-label', item.title);
-  Object.assign(el.style, {
-    width: '18px',
-    height: '18px',
+  el.setAttribute('aria-label', item.startsAt ? `${item.title} at ${formatTime(item.startsAt)}` : item.title);
+  Object.assign(el.style, { position: 'relative', width: '18px', height: '18px', cursor: 'pointer', opacity: item.done ? '0.5' : '1' });
+  const dot = document.createElement('div');
+  Object.assign(dot.style, {
+    position: 'absolute',
+    inset: '0',
     borderRadius: '50%',
     background: color,
     border: `3px solid ${HUD.bg}`,
     boxShadow: `0 0 0 2px ${color}, 0 0 14px ${color}`,
-    opacity: item.done ? '0.45' : '1',
-    cursor: 'pointer',
   });
+  el.append(dot);
+  if (item.startsAt) {
+    const tag = document.createElement('div');
+    tag.textContent = formatTime(item.startsAt);
+    Object.assign(tag.style, {
+      position: 'absolute',
+      left: '24px',
+      top: '50%',
+      transform: 'translateY(-50%)',
+      whiteSpace: 'nowrap',
+      padding: '2px 7px',
+      borderRadius: '6px',
+      background: 'rgba(11,13,18,0.88)',
+      border: `1px solid ${color}`,
+      color: HUD.text,
+      font: `15px ${HEADER_FONT}, system-ui, sans-serif`,
+      letterSpacing: '0.5px',
+      textDecoration: item.done ? 'line-through' : 'none',
+      pointerEvents: 'none',
+    });
+    el.append(tag);
+  }
   return el;
 }
 
