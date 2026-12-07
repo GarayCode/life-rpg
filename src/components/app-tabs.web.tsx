@@ -7,7 +7,7 @@ import {
   TabListProps,
 } from 'expo-router/ui';
 import { SymbolView } from 'expo-symbols';
-import { Pressable, useColorScheme, useWindowDimensions, View, StyleSheet } from 'react-native';
+import { Image, Pressable, useColorScheme, useWindowDimensions, View, StyleSheet } from 'react-native';
 
 import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
 
@@ -65,9 +65,12 @@ export function CustomTabList(props: TabListProps) {
   return (
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={[styles.innerContainer, narrow && styles.innerNarrow]}>
-        <ThemedText type="smallBold" style={[styles.brandText, narrow && { display: 'none' }]}>
-          GTA IRL
-        </ThemedText>
+        <Image
+          source={require('@/assets/images/logo-neon.png')}
+          accessibilityLabel="GTA IRL"
+          style={[styles.brandLogo, narrow && { display: 'none' }]}
+          resizeMode="contain"
+        />
 
         {props.children}
 
@@ -96,8 +99,10 @@ const styles = StyleSheet.create({
     maxWidth: MaxContentWidth,
   },
   innerNarrow: { paddingHorizontal: Spacing.two, gap: 0, justifyContent: 'space-between' },
-  brandText: {
+  brandLogo: {
     marginRight: 'auto',
+    width: 69,
+    height: 40,
   },
   pressed: {
     opacity: 0.7,
