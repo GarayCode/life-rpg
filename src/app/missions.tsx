@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 
 import { useGame } from '@/data/store';
 import { dailyBoard, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate } from '@/game/missions';
@@ -235,7 +235,10 @@ export default function MissionsScreen() {
   return (
     <Screen>
       <Panel title="Today's hustles">
-        <T muted size={13}>Your appointments, plus picks for your weakest stat. Finish them before midnight.</T>
+        <Text style={{ color: HUD.muted, fontSize: 13, fontWeight: '500' }}>
+          Your appointments, plus picks for your weakest stat.{' '}
+          <Text style={{ color: HUD.pink, fontWeight: '700' }}>Finish them before your set bedtime.</Text>
+        </Text>
         <CalendarHustles />
         {board
           .filter((m) => !state.dismissed.includes(`${m.id}@${today}`))
