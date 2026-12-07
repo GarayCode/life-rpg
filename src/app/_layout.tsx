@@ -1,3 +1,4 @@
+import { Anton_400Regular, useFonts } from '@expo-google-fonts/anton';
 import { DarkTheme, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -12,6 +13,9 @@ SplashScreen.preventAutoHideAsync();
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: HUD.bg, card: HUD.panel, text: HUD.text, border: HUD.panelEdge } };
 
 export default function RootLayout() {
+  // Keep the splash screen up until the header font is ready (or failed, then fall back to the system font).
+  const [fontsLoaded, fontError] = useFonts({ Anton_400Regular });
+  if (!fontsLoaded && !fontError) return null;
   return (
     <ThemeProvider value={theme}>
       <GameProvider>

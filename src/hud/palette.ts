@@ -17,6 +17,9 @@ export const HUD = {
   pink: '#FF2D95',
 } as const;
 
+/** Section headers: Anton (Google Fonts, SIL Open Font License). */
+export const HEADER_FONT = 'Anton_400Regular';
+
 export type StatKey = 'health' | 'money' | 'skills' | 'reputation';
 
 export const STAT_LABELS: Record<StatKey, string> = {

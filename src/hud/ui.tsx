@@ -4,7 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomTabInset, MaxContentWidth } from '@/constants/theme';
 
-import { HUD } from './palette';
+import { HEADER_FONT, HUD } from './palette';
 
 export function Screen({ children }: { children: ReactNode }) {
   return (
@@ -66,7 +66,7 @@ export const styles = StyleSheet.create({
   scroll: { paddingHorizontal: 16, paddingTop: Platform.OS === 'web' ? 88 : 16, paddingBottom: BottomTabInset + 96, alignItems: 'center' },
   column: { width: '100%', maxWidth: MaxContentWidth, gap: 12 },
   panel: { backgroundColor: HUD.panel, borderColor: HUD.panelEdge, borderWidth: 1, borderRadius: 12, padding: 14, gap: 10 },
-  panelTitle: { color: HUD.muted, fontSize: 12, fontWeight: '700', letterSpacing: 1.5 },
+  panelTitle: { color: HUD.text, fontFamily: HEADER_FONT, fontSize: 20, letterSpacing: 1 },
   barTrack: { backgroundColor: HUD.panelEdge, borderRadius: 6, overflow: 'hidden' },
   button: { borderWidth: 1.5, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center' },
   buttonSmall: { paddingVertical: 6, paddingHorizontal: 10 },
