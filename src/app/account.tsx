@@ -55,7 +55,7 @@ function GoogleCalendarPanel() {
         </>
       ) : (
         <>
-          <T muted size={13}>Read-only: Life RPG can see today's events but never changes your calendar.</T>
+          <T muted size={13}>Read-only: GTA IRL can see today's events but never changes your calendar.</T>
           <Button label={cal.syncing ? 'Connecting…' : 'Connect Google Calendar'} onPress={() => syncCalendar(dispatch, true)} />
         </>
       )}

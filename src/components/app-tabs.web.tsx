@@ -66,7 +66,7 @@ export function CustomTabList(props: TabListProps) {
     <View {...props} style={styles.tabListContainer}>
       <ThemedView type="backgroundElement" style={[styles.innerContainer, narrow && styles.innerNarrow]}>
         <ThemedText type="smallBold" style={[styles.brandText, narrow && { display: 'none' }]}>
-          LIFE RPG
+          GTA IRL
         </ThemedText>
 
         {props.children}
