@@ -155,7 +155,7 @@ export function reducer(state: GameState, action: Action): GameState {
         .map((h) => ({ ...h, acceptedOn: action.date, dueOn: action.date, status: 'active', optional: true }));
       const refreshed = kept.map((m) => {
         const h = m.acceptedOn === action.date && m.status === 'active' ? hustles.find((x) => x.id === m.id) : undefined;
-        return h ? { ...m, title: h.title, startsAt: h.startsAt, location: h.location, stat: h.stat, xp: h.xp } : m;
+        return h ? { ...m, title: h.title, startsAt: h.startsAt, endsAt: h.endsAt, location: h.location, stat: h.stat, xp: h.xp } : m;
       });
       return { ...state, missions: [...refreshed, ...added] };
     }

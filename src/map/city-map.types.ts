@@ -1,11 +1,14 @@
 import type { LatLng } from './geocode';
 import type { MapItem } from './items';
 
-export type PlacedItem = MapItem & { at: LatLng };
+/** `stopNo` is the item's position in today's planned route, when there is one. */
+export type PlacedItem = MapItem & { at: LatLng; stopNo?: number };
 
 export type CityMapProps = {
   items: PlacedItem[];
   me: LatLng | null;
   /** Item to fly to and open. */
   focusId: string | null;
+  /** Planned route along the roads, as [lng, lat] pairs. */
+  routeLine: [number, number][];
 };

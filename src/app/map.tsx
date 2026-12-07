@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Platform, Pressable, View } from 'react-native';
+import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { useGame } from '@/data/store';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
@@ -9,6 +9,8 @@ import { CityMap } from '@/map/city-map';
 import type { PlacedItem } from '@/map/city-map.types';
 import { createGeocoder, type LatLng } from '@/map/geocode';
 import { mapItems } from '@/map/items';
+import { googleMapsRoute } from '@/map/osrm';
+import { useRoute } from '@/map/use-route';
 
 const geocoder = createGeocoder();
 const STATS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
@@ -41,6 +43,12 @@ export default function MapScreen() {
     () => items.flatMap((i) => (coords[i.location] ? [{ ...i, at: coords[i.location] as LatLng }] : [])),
     [items, coords],
   );
+  const route = useRoute(placed, me);
+  const numbered: PlacedItem[] = useMemo(() => {
+    const no = new Map(route.plan?.order.map((id, n) => [id, n + 1]) ?? []);
+    return placed.map((p) => (no.has(p.id) ? { ...p, stopNo: no.get(p.id) } : p));
+  }, [placed, route.plan]);
+  const byId = useMemo(() => new Map(placed.map((p) => [p.id, p])), [placed]);
 
   const locateMe = () => {
     if (Platform.OS !== 'web' || !navigator.geolocation) return setMeError('Location is not available here.');
@@ -57,7 +65,7 @@ export default function MapScreen() {
   return (
     <Screen>
       <Panel title="Map">
-        <CityMap items={placed} me={me} focusId={focusId} />
+        <CityMap items={numbered} me={me} focusId={focusId} routeLine={route.line} />
         <View style={[styles.row, { justifyContent: 'space-between' }]}>
           <View style={[styles.row, { gap: 12 }]}>
             {STATS.map((k) => (
@@ -77,6 +85,66 @@ export default function MapScreen() {
           </T>
         ) : null}
       </Panel>
+
+      {route.plan && route.plan.order.length ? (
+        <Panel title="Best route">
+          <T muted size={12}>
+            Appointments keep their times; flexible stops go where they add the least driving. Drive times use typical road speeds, not
+            live traffic.
+          </T>
+          {!me ? <T muted size={12}>Tap "Show my location" to start the route from where you are.</T> : null}
+          {route.plan.order.map((id, n) => {
+            const stop = byId.get(id);
+            const leg = route.plan?.legs[n];
+            if (!stop) return null;
+            const mins = leg ? Math.round(leg.driveSec / 60) : 0;
+            const miles = leg ? (leg.meters / 1609.34).toFixed(1) : '0';
+            return (
+              <Pressable key={id} onPress={() => setFocusId(id)} accessibilityRole="button" style={{ flexDirection: 'row', gap: 10, paddingVertical: 4 }}>
+                <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: HUD[stop.stat], alignItems: 'center', justifyContent: 'center' }}>
+                  <T bold size={13} color={HUD.bg}>
+                    {n + 1}
+                  </T>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <T bold>
+                    {stop.title}
+                    {stop.startsAt ? ` · ${formatTime(stop.startsAt)}` : ''}
+                  </T>
+                  {leg && leg.driveSec > 0 ? (
+                    <T muted size={12}>
+                      Leave by {formatTime(new Date(leg.leaveBy).toISOString())} · {mins} min · {miles} mi
+                    </T>
+                  ) : (
+                    <T muted size={12}>
+                      First stop
+                    </T>
+                  )}
+                  {leg && leg.lateBySec > 0 ? (
+                    <T size={12} color={HUD.heat}>
+                      Running late by {Math.ceil(leg.lateBySec / 60)} min
+                    </T>
+                  ) : null}
+                </View>
+              </Pressable>
+            );
+          })}
+          <Button
+            label="Start in Google Maps"
+            color={HUD.pink}
+            onPress={() => {
+              const addrs = (route.plan?.order ?? []).map((id) => byId.get(id)?.location).filter((a): a is string => !!a);
+              if (addrs.length) Linking.openURL(googleMapsRoute(addrs, me ?? undefined));
+            }}
+          />
+        </Panel>
+      ) : null}
+      {route.loading ? <T muted size={12}>Planning route…</T> : null}
+      {route.error ? (
+        <T size={12} color={HUD.heat}>
+          Couldn't plan the route ({route.error}).
+        </T>
+      ) : null}
 
       <Panel title="Today's stops">
         {items.length === 0 ? (
@@ -135,7 +203,7 @@ export default function MapScreen() {
             </View>
           );
         })}
-        <T muted size={11}>Map data © OpenStreetMap contributors. Addresses are looked up with OpenStreetMap Nominatim.</T>
+        <T muted size={11}>Map data © OpenStreetMap contributors. Addresses: OpenStreetMap Nominatim. Routes: OSRM.</T>
       </Panel>
     </Screen>
   );

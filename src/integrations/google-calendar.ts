@@ -97,6 +97,7 @@ export function eventsToHustles(events: CalendarEvent[]): MissionTemplate[] {
       title: e.title,
       xp: xpForEvent(e),
       startsAt: e.start,
+      endsAt: e.end,
       ...(e.location ? { location: e.location } : {}),
     }));
 }

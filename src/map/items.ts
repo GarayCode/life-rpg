@@ -12,6 +12,7 @@ export type MapItem = {
   original: string;
   stat: StatKey;
   startsAt?: string;
+  endsAt?: string;
   source: 'calendar' | 'hustle';
   done: boolean;
 };
@@ -28,6 +29,7 @@ export function mapItems(state: GameState, today: string): MapItem[] {
       original: m.location as string,
       stat: m.stat,
       startsAt: m.startsAt,
+      endsAt: m.endsAt,
       source: m.id.startsWith('cal:') ? 'calendar' : 'hustle',
       done: m.status === 'completed',
     }));

@@ -32,9 +32,24 @@ function markerEl(item: PlacedItem): HTMLElement {
     boxShadow: `0 0 0 2px ${color}, 0 0 14px ${color}`,
   });
   el.append(dot);
-  if (item.startsAt) {
+  if (item.startsAt || item.stopNo) {
     const tag = document.createElement('div');
-    tag.textContent = formatTime(item.startsAt);
+    if (item.stopNo) {
+      const no = document.createElement('span');
+      no.textContent = String(item.stopNo);
+      Object.assign(no.style, {
+        display: 'inline-block',
+        minWidth: '16px',
+        marginRight: item.startsAt ? '6px' : '0',
+        padding: '0 4px',
+        borderRadius: '8px',
+        background: color,
+        color: HUD.bg,
+        textAlign: 'center',
+      });
+      tag.append(no);
+    }
+    if (item.startsAt) tag.append(document.createTextNode(formatTime(item.startsAt)));
     Object.assign(tag.style, {
       position: 'absolute',
       left: '24px',
@@ -94,7 +109,9 @@ function meEl(): HTMLElement {
   return el;
 }
 
-export function CityMap({ items, me, focusId }: CityMapProps) {
+const EMPTY_LINE = { type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: [] as [number, number][] } };
+
+export function CityMap({ items, me, focusId, routeLine }: CityMapProps) {
   const box = useRef<HTMLDivElement>(null);
   const map = useRef<maplibregl.Map | null>(null);
   const markers = useRef<Map<string, maplibregl.Marker>>(new Map());
@@ -119,7 +136,13 @@ export function CityMap({ items, me, focusId }: CityMapProps) {
           attributionControl: { compact: true },
         });
         m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-        m.on('load', () => setReady(true));
+        m.on('load', () => {
+          // Route drawn under the pins: a soft glow plus a bright core line.
+          m.addSource('route', { type: 'geojson', data: EMPTY_LINE });
+          m.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': HUD.pink, 'line-width': 12, 'line-opacity': 0.25, 'line-blur': 6 } });
+          m.addLayer({ id: 'route-core', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': HUD.pink, 'line-width': 3.5 } });
+          setReady(true);
+        });
         map.current = m;
       })
       .catch((e) => setError(e instanceof Error ? e.message : String(e)));
@@ -160,6 +183,13 @@ export function CityMap({ items, me, focusId }: CityMapProps) {
       m.fitBounds(b, { padding: 60, maxZoom: 15 });
     }
   }, [items, me, ready]);
+
+  useEffect(() => {
+    const m = map.current;
+    if (!m || !ready) return;
+    const src = m.getSource('route') as maplibregl.GeoJSONSource | undefined;
+    src?.setData({ ...EMPTY_LINE, geometry: { type: 'LineString', coordinates: routeLine } });
+  }, [routeLine, ready]);
 
   useEffect(() => {
     const m = map.current;
