@@ -50,19 +50,18 @@ function CalendarHustles() {
       ))}
       {!cal.configured ? (
         <T muted size={12}>Add your Google client ID to import today's appointments (see Account).</T>
+      ) : cal.connected ? (
+        <T muted size={12}>
+          {cal.syncing
+            ? 'Syncing Google Calendar…'
+            : cal.lastSync
+              ? `Google Calendar synced automatically · ${cal.count} appointment${cal.count === 1 ? '' : 's'} today · ${formatTime(cal.lastSync)}`
+              : 'Google Calendar connected · syncs automatically'}
+        </T>
       ) : (
         <View style={styles.row}>
-          <Button
-            small
-            color={HUD.reputation}
-            label={cal.syncing ? 'Syncing…' : appointments.length ? 'Refresh calendar' : 'Import Google Calendar'}
-            onPress={() => syncCalendar(dispatch, !cal.lastSync)}
-          />
-          {cal.lastSync ? (
-            <T muted size={12}>
-              {cal.count} appointment{cal.count === 1 ? '' : 's'} today
-            </T>
-          ) : null}
+          <Button small color={HUD.reputation} label={cal.syncing ? 'Connecting…' : 'Connect Google Calendar'} onPress={() => syncCalendar(dispatch, true)} />
+          <T muted size={12}>One time only. After that, appointments import on their own.</T>
         </View>
       )}
       {cal.error ? (

@@ -8,9 +8,36 @@ import { CalendarAuthError, eventsToHustles, fetchDayEvents } from './google-cal
 
 export const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
 
-type CalendarState = { token: string | null; expiresAt: number; syncing: boolean; error: string | null; lastSync: string | null; count: number };
+type CalendarState = {
+  token: string | null;
+  expiresAt: number;
+  /** True once the user has granted access in this browser; drives automatic syncing. */
+  linked: boolean;
+  syncing: boolean;
+  error: string | null;
+  lastSync: string | null;
+  count: number;
+};
 
-let state: CalendarState = { token: null, expiresAt: 0, syncing: false, error: null, lastSync: null, count: 0 };
+/** Web only: the short-lived (about 1 h) read-only token is kept so reloads don't need Google again. */
+const STORAGE_KEY = 'life-rpg/google-calendar';
+const storage: Storage | null = typeof localStorage === 'undefined' ? null : localStorage;
+
+function load(): Pick<CalendarState, 'token' | 'expiresAt' | 'linked'> {
+  try {
+    const saved = JSON.parse(storage?.getItem(STORAGE_KEY) ?? 'null');
+    if (saved && typeof saved.linked === 'boolean') return { token: saved.token ?? null, expiresAt: saved.expiresAt ?? 0, linked: saved.linked };
+  } catch {}
+  return { token: null, expiresAt: 0, linked: false };
+}
+
+function save() {
+  try {
+    storage?.setItem(STORAGE_KEY, JSON.stringify({ token: state.token, expiresAt: state.expiresAt, linked: state.linked }));
+  } catch {}
+}
+
+let state: CalendarState = { ...load(), syncing: false, error: null, lastSync: null, count: 0 };
 const listeners = new Set<() => void>();
 const set = (patch: Partial<CalendarState>) => {
   state = { ...state, ...patch };
@@ -26,7 +53,8 @@ const hasToken = () => !!state.token && Date.now() < state.expiresAt;
 async function ensureToken(interactive: boolean): Promise<string> {
   if (hasToken()) return state.token as string;
   const { token, expiresAt } = await requestCalendarToken(GOOGLE_CLIENT_ID, interactive);
-  set({ token, expiresAt });
+  set({ token, expiresAt, linked: true });
+  save();
   return token;
 }
 
@@ -43,7 +71,7 @@ export async function syncCalendar(dispatch: (a: Action) => void, interactive = 
     } catch (e) {
       if (!(e instanceof CalendarAuthError)) throw e;
       set({ token: null, expiresAt: 0 });
-      token = await ensureToken(true);
+      token = await ensureToken(interactive);
       events = await fetchDayEvents(token, date);
     }
     const hustles = eventsToHustles(events);
@@ -56,7 +84,47 @@ export async function syncCalendar(dispatch: (a: Action) => void, interactive = 
 
 export function disconnectCalendar() {
   if (state.token) revokeCalendarToken(state.token);
-  set({ token: null, expiresAt: 0, lastSync: null, count: 0, error: null });
+  set({ token: null, expiresAt: 0, linked: false, lastSync: null, count: 0, error: null });
+  save();
+}
+
+export const AUTO_SYNC_MINUTES = 15;
+
+/**
+ * Keeps Today's hustles in step with the calendar once the user has connected:
+ * syncs on open, every 15 minutes, and when the tab comes back into view. When the hour-long token has
+ * run out, the next tap or click anywhere in the app quietly renews it (browsers only allow Google's
+ * sign-in window after a user action) and syncs.
+ */
+export function startAutoSync(dispatch: (a: Action) => void): () => void {
+  if (!googleAuthSupported || !GOOGLE_CLIENT_ID || typeof document === 'undefined') return () => {};
+  let waitingForTap = false;
+
+  const onTap = () => {
+    waitingForTap = false;
+    document.removeEventListener('pointerdown', onTap, true);
+    if (state.linked) syncCalendar(dispatch, false);
+  };
+
+  const tick = () => {
+    if (!state.linked || state.syncing) return;
+    // A failed or expired attempt waits for the next tap, which lets Google renew access without being blocked.
+    if (hasToken() && !state.error) syncCalendar(dispatch, false);
+    else if (!waitingForTap) {
+      waitingForTap = true;
+      document.addEventListener('pointerdown', onTap, true);
+    }
+  };
+
+  const onVisible = () => document.visibilityState === 'visible' && tick();
+  tick();
+  const timer = setInterval(tick, AUTO_SYNC_MINUTES * 60_000);
+  document.addEventListener('visibilitychange', onVisible);
+  return () => {
+    clearInterval(timer);
+    document.removeEventListener('visibilitychange', onVisible);
+    document.removeEventListener('pointerdown', onTap, true);
+  };
 }
 
 export function useCalendar() {
@@ -65,6 +133,6 @@ export function useCalendar() {
     ...s,
     supported: googleAuthSupported,
     configured: !!GOOGLE_CLIENT_ID,
-    connected: !!s.token && Date.now() < s.expiresAt,
+    connected: s.linked,
   };
 }

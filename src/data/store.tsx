@@ -1,5 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { createContext, useContext, useEffect, useMemo, useReducer, useRef, type Dispatch, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react';
+
+import { startAutoSync } from '@/integrations/use-calendar';
 
 import { localToday } from './dates';
 import { expireMissions, INITIAL_STATE, reducer, type Action, type GameState } from './state';
@@ -14,6 +16,7 @@ const StoreContext = createContext<Store | null>(null);
 export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
   const ready = useRef(false);
+  const [hydrated, setHydrated] = useState(false);
   const today = localToday();
 
   useEffect(() => {
@@ -24,12 +27,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
       .catch(() => {})
       .finally(() => {
         ready.current = true;
+        setHydrated(true);
       });
   }, [today]);
 
   useEffect(() => {
     if (ready.current) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {});
   }, [state]);
+
+  // Start calendar auto-sync only after saved state has loaded, so imports aren't overwritten.
+  useEffect(() => (hydrated ? startAutoSync(dispatch) : undefined), [hydrated]);
 
   const stats = useMemo(() => computeStats(state, today), [state, today]);
   const value = useMemo(() => ({ state, stats, today, dispatch }), [state, stats, today]);

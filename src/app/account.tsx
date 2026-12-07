@@ -50,7 +50,7 @@ function GoogleCalendarPanel() {
         </T>
       ) : cal.connected ? (
         <>
-          <T>Connected (read-only). Today's appointments appear in Missions.</T>
+          <T>Connected (read-only). Today's appointments import into Missions automatically.</T>
           <Button label="Disconnect" color={HUD.muted} onPress={disconnectCalendar} />
         </>
       ) : (
