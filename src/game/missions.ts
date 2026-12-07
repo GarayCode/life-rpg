@@ -7,8 +7,23 @@ export type MissionTemplate = { id: string; stat: StatKey; tier: MissionTier; ti
 export type Mission = MissionTemplate & {
   acceptedOn: string;
   dueOn: string;
-  status: 'active' | 'completed' | 'failed';
+  /** Optional side jobs never count against Reliability: unfinished ones lapse instead of failing. */
+  optional?: boolean;
+  status: 'active' | 'completed' | 'failed' | 'lapsed';
 };
+
+/** A long-term goal the player writes, split into chapters. */
+export type Story = {
+  id: string;
+  title: string;
+  stat: StatKey;
+  createdOn: string;
+  chapters: { id: string; title: string; doneOn?: string }[];
+  completedOn?: string;
+};
+
+export const STORY_CHAPTER_XP = 100;
+export const STORY_COMPLETE_BONUS_XP = 500;
 
 /** Starter pool of daily Hustles. Real missions are generated server-side later. */
 export const HUSTLES: MissionTemplate[] = [
@@ -47,4 +62,10 @@ export function dailyBoard(today: string, scores: Record<StatKey, number | null>
   const b = pick(fromWeakest.filter((m) => m !== a), s >>> 3);
   const c = pick(others, s >>> 7);
   return [a, b, c];
+}
+
+/** Everything in the pool that isn't on today's board: take any of them for extra XP, no penalty if skipped. */
+export function optionalBoard(today: string, scores: Record<StatKey, number | null>): MissionTemplate[] {
+  const board = new Set(dailyBoard(today, scores).map((m) => m.id));
+  return HUSTLES.filter((m) => !board.has(m.id));
 }

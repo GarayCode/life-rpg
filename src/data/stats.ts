@@ -25,7 +25,8 @@ export function computeStats(state: GameState, today: string): Stats {
   const practiceDays = new Set(state.practice.filter((p) => inLast(p.date, today, 30)).map((p) => p.date)).size;
 
   const recentMissions = state.missions.filter((m) => inLast(m.acceptedOn, today, 30));
-  const decided = recentMissions.filter((m) => m.status !== 'active');
+  // Optional side jobs only ever help: a completed one counts, a skipped one doesn't.
+  const decided = recentMissions.filter((m) => m.status === 'completed' || (m.status === 'failed' && !m.optional));
   const rep30 = state.reputation.filter((r) => inLast(r.date, today, 30));
   const crew = state.reputation.filter((r) => r.kind === 'crew_time' && inLast(r.date, today, 7));
 

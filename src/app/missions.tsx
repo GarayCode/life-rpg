@@ -1,48 +1,155 @@
-import { View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
 
 import { useGame } from '@/data/store';
-import { dailyBoard } from '@/game/missions';
-import { HUD, STAT_LABELS } from '@/hud/palette';
-import { Button, Panel, Screen, T } from '@/hud/ui';
+import { dailyBoard, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate } from '@/game/missions';
+import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
+import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
+
+const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
+
+function MissionRow({ m, optional }: { m: MissionTemplate; optional?: boolean }) {
+  const { state, today, dispatch } = useGame();
+  const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+      <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: HUD[m.stat] }} />
+      <View style={{ flex: 1 }}>
+        <T bold>{m.title}</T>
+        <T muted size={12}>
+          {STAT_LABELS[m.stat]} · {m.xp} XP
+        </T>
+      </View>
+      {!taken ? (
+        <Button small label="Accept" onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
+      ) : taken.status === 'active' ? (
+        <Button small color={HUD.health} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
+      ) : (
+        <T color={HUD.health} bold>
+          Complete
+        </T>
+      )}
+    </View>
+  );
+}
+
+function NewStoryForm({ onDone }: { onDone: () => void }) {
+  const { today, dispatch } = useGame();
+  const [title, setTitle] = useState('');
+  const [stat, setStat] = useState<StatKey>('money');
+  const [chapters, setChapters] = useState(['', '', '']);
+  const save = () => {
+    dispatch({ type: 'addStory', date: today, title, stat, chapters });
+    onDone();
+  };
+  return (
+    <View style={{ gap: 10 }}>
+      <Field label="Goal" placeholder="Get out of credit card debt" value={title} onChangeText={setTitle} />
+      <View style={styles.row}>
+        {STAT_KEYS.map((k) => (
+          <Button key={k} small label={STAT_LABELS[k]} color={stat === k ? HUD[k] : HUD.muted} onPress={() => setStat(k)} />
+        ))}
+      </View>
+      {chapters.map((c, i) => (
+        <Field
+          key={i}
+          label={`Chapter ${i + 1}`}
+          placeholder={i === 0 ? 'List every card and balance' : ''}
+          value={c}
+          onChangeText={(v) => setChapters((cs) => cs.map((x, j) => (j === i ? v : x)))}
+        />
+      ))}
+      <View style={styles.row}>
+        <Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, ''])} />
+        <Button small label="Start story" color={HUD[stat]} onPress={save} />
+        <Button small label="Cancel" color={HUD.muted} onPress={onDone} />
+      </View>
+    </View>
+  );
+}
+
+function MyStory() {
+  const { state, today, dispatch } = useGame();
+  const [adding, setAdding] = useState(false);
+  const active = state.stories.filter((s) => !s.completedOn);
+  const done = state.stories.filter((s) => s.completedOn);
+  return (
+    <Panel title="My story">
+      <T muted size={13}>
+        Your own long-term goals, split into chapters. {STORY_CHAPTER_XP} XP per chapter, {STORY_COMPLETE_BONUS_XP} XP bonus for finishing.
+      </T>
+      {active.map((s) => {
+        const finished = s.chapters.filter((c) => c.doneOn).length;
+        const next = s.chapters.find((c) => !c.doneOn);
+        return (
+          <View key={s.id} style={{ gap: 6, paddingVertical: 6 }}>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <T bold>{s.title}</T>
+              <T muted size={12}>
+                {finished}/{s.chapters.length}
+              </T>
+            </View>
+            <Bar value={finished / s.chapters.length} color={HUD[s.stat]} height={6} />
+            {s.chapters.map((c, i) => (
+              <Pressable
+                key={c.id}
+                disabled={!!c.doneOn || c !== next}
+                onPress={() => dispatch({ type: 'completeChapter', date: today, storyId: s.id, chapterId: c.id })}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: !!c.doneOn, disabled: c !== next }}
+                style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 4 }}>
+                <T color={c.doneOn ? HUD[s.stat] : HUD.muted}>{c.doneOn ? '■' : '□'}</T>
+                <T size={14} muted={!!c.doneOn || c !== next}>
+                  Ch. {i + 1}: {c.title}
+                  {c === next ? '  · tap when done' : ''}
+                </T>
+              </Pressable>
+            ))}
+          </View>
+        );
+      })}
+      {done.map((s) => (
+        <T key={s.id} size={13} color={HUD[s.stat]}>
+          ★ {s.title} · finished {s.completedOn}
+        </T>
+      ))}
+      {adding ? (
+        <NewStoryForm onDone={() => setAdding(false)} />
+      ) : (
+        <Button label="+ New story" onPress={() => setAdding(true)} />
+      )}
+    </Panel>
+  );
+}
 
 export default function MissionsScreen() {
-  const { state, stats, today, dispatch } = useGame();
-  const board = dailyBoard(today, {
+  const { state, stats, today } = useGame();
+  const scores = {
     health: stats.health.score,
     money: stats.money.score,
     skills: stats.skills.score,
     reputation: stats.reputation.score,
-  });
-  const todays = state.missions.filter((m) => m.acceptedOn === today);
+  };
+  const board = dailyBoard(today, scores);
+  const optional = optionalBoard(today, scores);
   const history = state.missions.filter((m) => m.acceptedOn !== today).slice(-10).reverse();
 
   return (
     <Screen>
       <Panel title="Today's hustles">
         <T muted size={13}>Picked for your weakest stat. Finish them before midnight.</T>
-        {board.map((m) => {
-          const taken = todays.find((x) => x.id === m.id);
-          return (
-            <View key={m.id} style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
-              <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: HUD[m.stat] }} />
-              <View style={{ flex: 1 }}>
-                <T bold>{m.title}</T>
-                <T muted size={12}>
-                  {STAT_LABELS[m.stat]} · {m.xp} XP
-                </T>
-              </View>
-              {!taken ? (
-                <Button small label="Accept" onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m })} />
-              ) : taken.status === 'active' ? (
-                <Button small color={HUD.health} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
-              ) : (
-                <T color={HUD.health} bold>
-                  Complete
-                </T>
-              )}
-            </View>
-          );
-        })}
+        {board.map((m) => (
+          <MissionRow key={m.id} m={m} />
+        ))}
+      </Panel>
+
+      <MyStory />
+
+      <Panel title="Optional">
+        <T muted size={13}>Side jobs for extra XP. Skipping them never costs you Reputation.</T>
+        {optional.map((m) => (
+          <MissionRow key={m.id} m={m} optional />
+        ))}
       </Panel>
 
       <Panel title="History">
@@ -51,8 +158,9 @@ export default function MissionsScreen() {
           <View key={`${m.id}@${m.acceptedOn}`} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <T size={13}>
               {m.acceptedOn} · {m.title}
+              {m.optional ? ' (optional)' : ''}
             </T>
-            <T size={13} color={m.status === 'completed' ? HUD.health : HUD.heat}>
+            <T size={13} color={m.status === 'completed' ? HUD.health : m.status === 'failed' ? HUD.heat : HUD.muted}>
               {m.status}
             </T>
           </View>

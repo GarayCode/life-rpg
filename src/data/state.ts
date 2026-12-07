@@ -1,6 +1,7 @@
 import type { HealthDay, HeatEvent, HeatEventType, MoneySnapshot, Skill } from '@/engine';
 import { practiceXp, xpMultiplier, computeHeat } from '@/engine';
-import type { Mission, MissionTemplate } from '@/game/missions';
+import { STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type Mission, type MissionTemplate, type Story } from '@/game/missions';
+import type { StatKey } from '@/hud/palette';
 
 import { addDays } from './dates';
 
@@ -17,6 +18,7 @@ export type GameState = {
   reputation: ReputationLog[];
   heatEvents: HeatEvent[];
   missions: Mission[];
+  stories: Story[];
   totalXp: number;
   cashHidden: boolean;
 };
@@ -30,6 +32,7 @@ export const INITIAL_STATE: GameState = {
   reputation: [],
   heatEvents: [],
   missions: [],
+  stories: [],
   totalXp: 0,
   cashHidden: true,
 };
@@ -42,10 +45,15 @@ export type Action =
   | { type: 'logPractice'; date: string; skillId: string; minutes: number }
   | { type: 'logReputation'; entry: ReputationLog }
   | { type: 'reportHeat'; date: string; event: HeatEventType }
-  | { type: 'acceptMission'; date: string; mission: MissionTemplate }
+  | { type: 'acceptMission'; date: string; mission: MissionTemplate; optional?: boolean }
+  | { type: 'addStory'; date: string; title: string; stat: StatKey; chapters: string[] }
+  | { type: 'completeChapter'; date: string; storyId: string; chapterId: string }
+  | { type: 'removeStory'; storyId: string }
   | { type: 'completeMission'; date: string; id: string }
   | { type: 'toggleCash' }
   | { type: 'reset' };
+
+const newId = () => `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
 
 const missionKey = (m: { id: string; acceptedOn: string }) => `${m.id}@${m.acceptedOn}`;
 
@@ -69,7 +77,7 @@ export function reducer(state: GameState, action: Action): GameState {
     case 'addSkill': {
       const name = action.name.trim();
       if (!name || state.skills.some((s) => s.name.toLowerCase() === name.toLowerCase())) return state;
-      const id = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}`;
+      const id = newId();
       return { ...state, skills: [...state.skills, { id, name, xp: 0 }] };
     }
     case 'logPractice': {
@@ -91,7 +99,7 @@ export function reducer(state: GameState, action: Action): GameState {
     case 'reportHeat':
       return { ...state, heatEvents: [...state.heatEvents, { date: action.date, type: action.event }] };
     case 'acceptMission': {
-      const m: Mission = { ...action.mission, acceptedOn: action.date, dueOn: action.date, status: 'active' };
+      const m: Mission = { ...action.mission, acceptedOn: action.date, dueOn: action.date, status: 'active', ...(action.optional ? { optional: true } : {}) };
       if (state.missions.some((x) => missionKey(x) === missionKey(m))) return state;
       return { ...state, missions: [...state.missions, m] };
     }
@@ -105,6 +113,32 @@ export function reducer(state: GameState, action: Action): GameState {
         totalXp: state.totalXp + xp,
       };
     }
+    case 'addStory': {
+      const title = action.title.trim();
+      const chapters = action.chapters.map((c) => c.trim()).filter(Boolean);
+      if (!title || !chapters.length) return state;
+      const story: Story = {
+        id: newId(),
+        title,
+        stat: action.stat,
+        createdOn: action.date,
+        chapters: chapters.map((c, i) => ({ id: `${i + 1}`, title: c })),
+      };
+      return { ...state, stories: [...state.stories, story] };
+    }
+    case 'completeChapter': {
+      const story = state.stories.find((s) => s.id === action.storyId);
+      const chapter = story?.chapters.find((c) => c.id === action.chapterId);
+      if (!story || !chapter || chapter.doneOn) return state;
+      const mult = xpMultiplier(computeHeat(state.heatEvents, action.date));
+      const chapters = story.chapters.map((c) => (c === chapter ? { ...c, doneOn: action.date } : c));
+      const finished = chapters.every((c) => c.doneOn);
+      const xp = Math.round((STORY_CHAPTER_XP + (finished ? STORY_COMPLETE_BONUS_XP : 0)) * mult);
+      const updated: Story = { ...story, chapters, ...(finished ? { completedOn: action.date } : {}) };
+      return { ...state, stories: state.stories.map((s) => (s === story ? updated : s)), totalXp: state.totalXp + xp };
+    }
+    case 'removeStory':
+      return { ...state, stories: state.stories.filter((s) => s.id !== action.storyId) };
     case 'toggleCash':
       return { ...state, cashHidden: !state.cashHidden };
     case 'reset':
@@ -115,5 +149,10 @@ export function reducer(state: GameState, action: Action): GameState {
 /** Active missions whose due day has passed become failed (they count against Reliability). */
 export function expireMissions(state: GameState, today: string): GameState {
   if (!state.missions.some((m) => m.status === 'active' && m.dueOn < today)) return state;
-  return { ...state, missions: state.missions.map((m) => (m.status === 'active' && m.dueOn < today ? { ...m, status: 'failed' } : m)) };
+  return {
+    ...state,
+    missions: state.missions.map((m) =>
+      m.status === 'active' && m.dueOn < today ? { ...m, status: m.optional ? 'lapsed' : 'failed' } : m,
+    ),
+  };
 }

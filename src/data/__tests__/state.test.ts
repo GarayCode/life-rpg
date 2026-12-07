@@ -1,0 +1,51 @@
+import { describe, expect, it } from 'vitest';
+
+import { HUSTLES, optionalBoard, dailyBoard } from '@/game/missions';
+
+import { expireMissions, INITIAL_STATE, reducer } from '../state';
+import { computeStats } from '../stats';
+
+const D = '2026-12-07';
+
+describe('stories', () => {
+  it('awards chapter XP and a finishing bonus', () => {
+    let s = reducer(INITIAL_STATE, { type: 'addStory', date: D, title: 'Pay off cards', stat: 'money', chapters: ['List', '', 'Pay'] });
+    expect(s.stories[0].chapters).toHaveLength(2);
+    const id = s.stories[0].id;
+    s = reducer(s, { type: 'completeChapter', date: D, storyId: id, chapterId: '1' });
+    expect(s.totalXp).toBe(100);
+    s = reducer(s, { type: 'completeChapter', date: D, storyId: id, chapterId: '1' });
+    expect(s.totalXp).toBe(100);
+    s = reducer(s, { type: 'completeChapter', date: D, storyId: id, chapterId: '2' });
+    expect(s.totalXp).toBe(700);
+    expect(s.stories[0].completedOn).toBe(D);
+  });
+  it('ignores a story without a title or chapters', () => {
+    expect(reducer(INITIAL_STATE, { type: 'addStory', date: D, title: ' ', stat: 'money', chapters: ['a'] }).stories).toHaveLength(0);
+    expect(reducer(INITIAL_STATE, { type: 'addStory', date: D, title: 'x', stat: 'money', chapters: [''] }).stories).toHaveLength(0);
+  });
+});
+
+describe('optional missions', () => {
+  it('lists the pool minus the daily board', () => {
+    const scores = { health: 50, money: 10, skills: 60, reputation: 70 };
+    const opt = optionalBoard(D, scores);
+    expect(opt).toHaveLength(HUSTLES.length - 3);
+    const board = new Set(dailyBoard(D, scores).map((m) => m.id));
+    expect(opt.some((m) => board.has(m.id))).toBe(false);
+  });
+  it('lapse instead of failing and never hurt Reliability', () => {
+    let s = reducer(INITIAL_STATE, { type: 'acceptMission', date: D, mission: HUSTLES[0], optional: true });
+    s = reducer(s, { type: 'acceptMission', date: D, mission: HUSTLES[1] });
+    s = reducer(s, { type: 'completeMission', date: D, id: HUSTLES[1].id });
+    s = expireMissions(s, '2026-12-08');
+    expect(s.missions.find((m) => m.id === HUSTLES[0].id)?.status).toBe('lapsed');
+    const rel = computeStats(s, '2026-12-08').reputation.subs.find((x) => x.key === 'reliability');
+    expect(rel?.value).toBe(1);
+  });
+  it('still fails required missions', () => {
+    let s = reducer(INITIAL_STATE, { type: 'acceptMission', date: D, mission: HUSTLES[0] });
+    s = expireMissions(s, '2026-12-08');
+    expect(s.missions[0].status).toBe('failed');
+  });
+});
