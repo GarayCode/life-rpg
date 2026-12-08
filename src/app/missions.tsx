@@ -55,9 +55,6 @@ function CalendarHustles() {
   if (!cal.supported) return null;
   return (
     <View style={{ gap: 4 }}>
-      {appointments.map((m) => (
-        <MissionRow key={m.id} m={m} removable />
-      ))}
       {!cal.configured ? (
         <T muted size={12}>Add your Google client ID to import today's appointments (see Account).</T>
       ) : cal.connected ? (
@@ -70,7 +67,7 @@ function CalendarHustles() {
         </T>
       ) : (
         <View style={styles.row}>
-          <Button small color={HUD.reputation} label={cal.syncing ? 'Connecting…' : 'Connect Google Calendar'} onPress={() => syncCalendar(dispatch, true)} />
+          <Button small color={HUD.reputation} label={cal.syncing ? 'Connecting…' : 'Connect Calendar'} onPress={() => syncCalendar(dispatch, true)} />
           <T muted size={12}>One time only. After that, appointments import on their own.</T>
         </View>
       )}
@@ -79,6 +76,9 @@ function CalendarHustles() {
           {cal.error}
         </T>
       ) : null}
+      {appointments.map((m) => (
+        <MissionRow key={m.id} m={m} removable />
+      ))}
     </View>
   );
 }
