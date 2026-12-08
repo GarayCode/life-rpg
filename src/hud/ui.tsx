@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type DimensionValue, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { BottomTabInset, MaxContentWidth } from '@/constants/theme';
@@ -48,7 +48,7 @@ export function Button({
   color?: string;
   small?: boolean;
   /** Fixed width, for rows of buttons that should line up. */
-  width?: number;
+  width?: DimensionValue;
   /** Solid background in `color` with white text. */
   filled?: boolean;
 }) {
@@ -56,7 +56,7 @@ export function Button({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.button, small && styles.buttonSmall, { borderColor: color, opacity: pressed ? 0.6 : 1 }, filled ? { backgroundColor: color } : null, width ? { width, justifyContent: 'center' } : null]}>
+      style={({ pressed }) => [styles.button, small && styles.buttonSmall, { borderColor: color, opacity: pressed ? 0.6 : 1 }, filled ? { backgroundColor: color } : null, width ? { width, justifyContent: 'center', alignSelf: 'center' } : null]}>
       <Text style={[styles.buttonText, { color: filled ? '#FFFFFF' : color, textAlign: 'center' }]}>{label}</Text>
     </Pressable>
   );
