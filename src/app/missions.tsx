@@ -67,7 +67,13 @@ function CalendarHustles() {
         </T>
       ) : (
         <View style={styles.row}>
-          <Button small color={HUD.reputation} label={cal.syncing ? 'Connecting…' : 'Connect Calendar'} onPress={() => syncCalendar(dispatch, true)} />
+          <Pressable accessibilityRole="link" onPress={() => syncCalendar(dispatch, true)}>
+            {({ hovered }: { hovered?: boolean }) => (
+              <Text style={{ color: HUD.reputation, fontSize: 13, fontWeight: '700', textDecorationLine: hovered ? 'underline' : 'none' }}>
+                {cal.syncing ? 'Connecting…' : 'Connect Calendar'}
+              </Text>
+            )}
+          </Pressable>
           <T muted size={12}>One time only. After that, appointments import on their own.</T>
         </View>
       )}
