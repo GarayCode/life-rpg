@@ -78,7 +78,7 @@ export default function MapScreen() {
 
   return (
     <Screen>
-      <Panel title="Map">
+      <Panel title={`Today's map: ${new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`}>
         <CityMap items={numbered} me={me} home={home} focusId={focusId} routeLine={route.line} />
         <View style={[styles.row, { justifyContent: 'space-between' }]}>
           <View style={[styles.row, { gap: 12 }]}>
