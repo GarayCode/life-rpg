@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useGame } from '@/data/store';
 import { dailyBoard, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate } from '@/game/missions';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
+import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
 import { formatTime } from '@/integrations/google-calendar';
 import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
@@ -18,7 +19,7 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
-      <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: HUD[m.stat] }} />
+      <StatIcon stat={m.stat} />
       <View style={{ flex: 1 }}>
         <T bold>{m.title}</T>
         <T muted size={12}>
@@ -180,8 +181,11 @@ function MyStory() {
         const next = s.chapters.find((c) => !c.doneOn);
         return (
           <View key={s.id} style={{ gap: 6, paddingVertical: 6 }}>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <T bold>{s.title}</T>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <StatIcon stat={s.stat} />
+              <View style={{ flex: 1 }}>
+                <T bold>{s.title}</T>
+              </View>
               <T muted size={12}>
                 {finished}/{s.chapters.length}
               </T>
