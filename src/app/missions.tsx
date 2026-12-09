@@ -29,7 +29,7 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
         </T>
       </View>
       {removable && taken?.status !== 'completed' ? (
-        <Button small label="Remove" color={HUD.muted} onPress={() => dispatch({ type: 'dismissHustle', date: today, id: m.id })} />
+        <Button small plain label="Remove" color={HUD.muted} onPress={() => dispatch({ type: 'dismissHustle', date: today, id: m.id })} />
       ) : null}
       {!taken ? (
         <Button small width={ACTION_WIDTH} label="Accept" color={HUD.action} onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
