@@ -7,7 +7,7 @@ import {
   TabListProps,
 } from 'expo-router/ui';
 import { SymbolView } from 'expo-symbols';
-import { Image, Pressable, useWindowDimensions, View, StyleSheet } from 'react-native';
+import { Pressable, useWindowDimensions, View, StyleSheet } from 'react-native';
 
 import { MaxContentWidth, NarrowWidth as NARROW_WIDTH, Spacing } from '@/constants/theme';
 
@@ -60,31 +60,10 @@ export function CustomTabList(props: TabListProps) {
   const { width } = useWindowDimensions();
   const narrow = width < NARROW_WIDTH;
 
-  const logo = (
-    <Image
-      source={require('@/assets/images/logo-neon.png')}
-      accessibilityLabel="GTA IRL"
-      style={narrow ? styles.brandLogoNarrow : styles.brandLogo}
-      resizeMode="contain"
-    />
-  );
-
-  if (narrow) {
-    // Phones: logo on its own line, tabs spread across the full width below it.
-    return (
-      <View {...props} style={[styles.tabListContainer, styles.containerNarrow]}>
-        <ThemedView type="backgroundElement" style={[styles.innerContainer, styles.innerNarrow]}>
-          {logo}
-          <View style={styles.tabRowNarrow}>{props.children}</View>
-        </ThemedView>
-      </View>
-    );
-  }
-
+  // Logo removed from the top bar for now; the asset stays at assets/images/logo-neon.png.
   return (
-    <View {...props} style={styles.tabListContainer}>
-      <ThemedView type="backgroundElement" style={styles.innerContainer}>
-        {logo}
+    <View {...props} style={[styles.tabListContainer, narrow && styles.containerNarrow]}>
+      <ThemedView type="backgroundElement" style={[styles.innerContainer, narrow && styles.innerNarrow]}>
         {props.children}
       </ThemedView>
     </View>
@@ -107,18 +86,12 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     flexGrow: 1,
+    justifyContent: 'center',
     gap: Spacing.two,
     maxWidth: MaxContentWidth,
   },
   containerNarrow: { paddingHorizontal: Spacing.two, paddingTop: Spacing.two },
-  innerNarrow: { flexDirection: 'column', alignItems: 'stretch', paddingHorizontal: Spacing.one, paddingVertical: Spacing.one, gap: 0, borderRadius: Spacing.four },
-  tabRowNarrow: { flexDirection: 'row', justifyContent: 'space-between' },
-  brandLogoNarrow: { alignSelf: 'center', width: 64, height: 36 },
-  brandLogo: {
-    marginRight: 'auto',
-    width: 74,
-    height: 48,
-  },
+  innerNarrow: { paddingHorizontal: Spacing.one, gap: 0, justifyContent: 'space-between' },
   pressed: {
     opacity: 0.7,
   },
