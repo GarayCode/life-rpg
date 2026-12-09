@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useGame } from '@/data/store';
 import { dailyBoard, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate } from '@/game/missions';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
+import { confirmThen } from '@/hud/confirm';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
 import { formatTime } from '@/integrations/google-calendar';
@@ -29,7 +30,11 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
         </T>
       </View>
       {removable && taken?.status !== 'completed' ? (
-        <Button small plain label="Remove" color={HUD.muted} onPress={() => dispatch({ type: 'dismissHustle', date: today, id: m.id })} />
+        <Button small plain label="Remove" color={HUD.muted} onPress={() =>
+            confirmThen('Remove this?', `Are you sure you want to remove "${m.title}"?`, 'Remove', () =>
+              dispatch({ type: 'dismissHustle', date: today, id: m.id }),
+            )
+          } />
       ) : null}
       {!taken ? (
         <Button small width={ACTION_WIDTH} label="Accept" color={HUD.action} onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
