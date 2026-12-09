@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useGame } from '@/data/store';
 import { HUD, STAT_LABELS, SUB_LABELS, type StatKey } from '@/hud/palette';
 import { Bar, Panel, Screen, T } from '@/hud/ui';
+import { TYPE } from '@/hud/type';
 
 const STATS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
@@ -21,12 +22,12 @@ export default function HudScreen() {
       <Panel>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
-            <T muted size={12}>RANK</T>
-            <T size={34} bold>{stats.rank}</T>
+            <T muted variant="caption">RANK</T>
+            <T variant="display" bold>{stats.rank}</T>
           </View>
           <View style={{ alignItems: 'flex-end' }} accessibilityLabel={`Heat ${stats.heat} of 5`}>
-            <T muted size={12}>HEAT</T>
-            <Text style={{ fontSize: 22, letterSpacing: 2 }}>
+            <T muted variant="caption">HEAT</T>
+            <Text style={{ ...TYPE.value, letterSpacing: 2 }}>
               {Array.from({ length: 5 }, (_, i) => (
                 <Text key={i} style={{ color: i < stats.heat ? HUD.heat : HUD.panelEdge }}>★</Text>
               ))}
@@ -34,7 +35,7 @@ export default function HudScreen() {
           </View>
         </View>
         <Bar value={stats.rankProgress} color={HUD.xp} height={6} />
-        <T muted size={12}>
+        <T muted variant="caption">
           {state.totalXp.toLocaleString('en-US')} XP lifetime{stats.heat ? ` · XP cut ${stats.heat * 10}% by Heat` : ''}
         </T>
       </Panel>
@@ -43,17 +44,17 @@ export default function HudScreen() {
         <Panel>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
             <View>
-              <T muted size={12}>CASH</T>
-              <T size={22} bold color={HUD.money}>
+              <T muted variant="caption">CASH</T>
+              <T variant="value" bold color={HUD.money}>
                 {state.cashHidden ? '••••' : state.money.liquidCash !== undefined ? formatCash(state.money.liquidCash) : '—'}
               </T>
             </View>
             <View style={{ alignItems: 'flex-end' }}>
-              <T muted size={12}>NET WORTH</T>
-              <T size={22} bold>{state.cashHidden ? '••••' : netWorth !== undefined ? formatCash(netWorth) : '—'}</T>
+              <T muted variant="caption">NET WORTH</T>
+              <T variant="value" bold>{state.cashHidden ? '••••' : netWorth !== undefined ? formatCash(netWorth) : '—'}</T>
             </View>
           </View>
-          <T muted size={12}>Tap to {state.cashHidden ? 'show' : 'hide'}</T>
+          <T muted variant="caption">Tap to {state.cashHidden ? 'show' : 'hide'}</T>
         </Panel>
       </Pressable>
 
@@ -75,14 +76,14 @@ export default function HudScreen() {
               <Bar value={(score ?? 0) / 100} color={color} />
               {expanded ? (
                 <View style={{ gap: 6, paddingLeft: 8, paddingTop: 4 }}>
-                  {subs.length === 0 ? <T muted size={13}>Log something to start this stat.</T> : null}
+                  {subs.length === 0 ? <T muted variant="label">Log something to start this stat.</T> : null}
                   {subs.map((s) => (
                     <View key={s.key} style={{ gap: 3 }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <T muted size={13}>
+                        <T muted variant="label">
                           {SUB_LABELS[s.key] ?? s.key} · weight {Math.round(s.weight * 100)}%
                         </T>
-                        <T size={13}>{s.value === null ? 'no data' : Math.round(s.value * 100)}</T>
+                        <T variant="label">{s.value === null ? 'no data' : Math.round(s.value * 100)}</T>
                       </View>
                       <Bar value={s.value ?? 0} color={color} height={4} />
                     </View>
@@ -92,7 +93,7 @@ export default function HudScreen() {
             </Pressable>
           );
         })}
-        <T muted size={12}>Tap a stat to see what moved it.</T>
+        <T muted variant="caption">Tap a stat to see what moved it.</T>
       </Panel>
     </Screen>
   );

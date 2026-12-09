@@ -85,7 +85,7 @@ export default function MapScreen() {
             {STATS.map((k) => (
               <View key={k} style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
                 <View style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: HUD[k] }} />
-                <T muted size={12}>
+                <T muted variant="caption">
                   {STAT_LABELS[k]}
                 </T>
               </View>
@@ -94,7 +94,7 @@ export default function MapScreen() {
           <Button small label="Show my location" color={HUD.text} onPress={locateMe} />
         </View>
         {meError ? (
-          <T size={12} color={HUD.heat}>
+          <T variant="caption" color={HUD.heat}>
             {meError}
           </T>
         ) : null}
@@ -102,11 +102,11 @@ export default function MapScreen() {
 
       {route.plan && route.plan.order.length ? (
         <Panel title="Best route">
-          <T muted size={12}>
+          <T muted variant="caption">
             Appointments keep their times; flexible stops go where they add the least driving. Drive times use typical road speeds, not
             live traffic.
           </T>
-          <T muted size={12}>
+          <T muted variant="caption">
             {me
               ? 'Starting from your current location.'
               : home
@@ -122,7 +122,7 @@ export default function MapScreen() {
             return (
               <Pressable key={id} onPress={() => setFocusId(id)} accessibilityRole="button" style={{ flexDirection: 'row', gap: 10, paddingVertical: 4 }}>
                 <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: HUD[stop.stat], alignItems: 'center', justifyContent: 'center' }}>
-                  <T bold size={13} color={HUD.bg}>
+                  <T bold variant="label" color={HUD.bg}>
                     {n + 1}
                   </T>
                 </View>
@@ -132,16 +132,16 @@ export default function MapScreen() {
                     {stop.startsAt ? ` · ${formatTime(stop.startsAt)}` : ''}
                   </T>
                   {leg && leg.driveSec > 0 ? (
-                    <T muted size={12}>
+                    <T muted variant="caption">
                       Leave by {formatTime(new Date(leg.leaveBy).toISOString())} · {mins} min · {miles} mi
                     </T>
                   ) : (
-                    <T muted size={12}>
+                    <T muted variant="caption">
                       First stop
                     </T>
                   )}
                   {leg && leg.lateBySec > 0 ? (
-                    <T size={12} color={HUD.heat}>
+                    <T variant="caption" color={HUD.heat}>
                       Running late by {Math.ceil(leg.lateBySec / 60)} min
                     </T>
                   ) : null}
@@ -159,16 +159,16 @@ export default function MapScreen() {
           />
         </Panel>
       ) : null}
-      {route.loading ? <T muted size={12}>Planning route…</T> : null}
+      {route.loading ? <T muted variant="caption">Planning route…</T> : null}
       {route.error ? (
-        <T size={12} color={HUD.heat}>
+        <T variant="caption" color={HUD.heat}>
           Couldn't plan the route ({route.error}).
         </T>
       ) : null}
 
       <Panel title="Today's stops">
         {items.length === 0 ? (
-          <T muted size={13}>
+          <T muted variant="label">
             Nothing to map yet. Calendar appointments with a location, and hustles you add with an address, show up here.
           </T>
         ) : null}
@@ -185,12 +185,12 @@ export default function MapScreen() {
                   <T bold muted={i.done}>
                     {i.title}
                   </T>
-                  <T muted size={12}>
+                  <T muted variant="caption">
                     {i.startsAt ? `${formatTime(i.startsAt)} · ` : ''}
                     {i.location}
                   </T>
                 </View>
-                <T size={12} color={at ? HUD.success : at === null ? HUD.heat : HUD.muted}>
+                <T variant="caption" color={at ? HUD.success : at === null ? HUD.heat : HUD.muted}>
                   {at ? 'On map' : at === null ? 'Not found' : 'Finding…'}
                 </T>
                 {at === null || i.location !== i.original ? (
@@ -223,7 +223,7 @@ export default function MapScreen() {
             </View>
           );
         })}
-        <T muted size={11}>Map data © OpenStreetMap contributors. Addresses: OpenStreetMap Nominatim. Routes: OSRM.</T>
+        <T muted variant="micro">Map data © OpenStreetMap contributors. Addresses: OpenStreetMap Nominatim. Routes: OSRM.</T>
       </Panel>
     </Screen>
   );

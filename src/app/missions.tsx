@@ -4,40 +4,63 @@ import { Pressable, Text, View } from 'react-native';
 import { useGame } from '@/data/store';
 import { dailyBoard, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate } from '@/game/missions';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
+import { ConfirmModal } from '@/hud/confirm-modal';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
+import { TYPE } from '@/hud/type';
 import { formatTime } from '@/integrations/google-calendar';
 import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
-/** Accept and Done share one width so the column lines up. */
-const ACTION_WIDTH = 84;
+/** Done buttons share one width so the column lines up. */
+const ACTION_WIDTH = 76;
 
 function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?: boolean; removable?: boolean }) {
   const { state, today, dispatch } = useGame();
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
+  const [confirming, setConfirming] = useState(false);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
       <StatIcon stat={m.stat} />
       <View style={{ flex: 1 }}>
         <T bold>{m.title}</T>
-        <T muted size={12}>
+        <T muted variant="caption">
           {m.startsAt ? `${formatTime(m.startsAt)} · Calendar · ` : ''}
           {STAT_LABELS[m.stat]} · {m.xp} XP
           {m.location ? ` · ${m.location}` : ''}
         </T>
+        {removable && taken?.status !== 'completed' ? (
+          <>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${m.title}`} onPress={() => setConfirming(true)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingTop: 2 }}>
+              <T muted variant="caption">
+                Remove
+              </T>
+            </Pressable>
+            <ConfirmModal
+              visible={confirming}
+              title="Remove?"
+              message={`Are you sure you want to remove "${m.title}"?`}
+              onCancel={() => setConfirming(false)}
+              onConfirm={() => {
+                setConfirming(false);
+                dispatch({ type: 'dismissHustle', date: today, id: m.id });
+              }}
+            />
+          </>
+        ) : null}
       </View>
-      {removable && taken?.status !== 'completed' ? (
-        <Button small label="Remove" color={HUD.muted} onPress={() => dispatch({ type: 'dismissHustle', date: today, id: m.id })} />
-      ) : null}
       {!taken ? (
-        <Button small width={ACTION_WIDTH} label="Accept" color={HUD.action} onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
+        <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => {
+            // One tap: accept and complete together.
+            dispatch({ type: 'acceptMission', date: today, mission: m, optional });
+            dispatch({ type: 'completeMission', date: today, id: m.id });
+          }} />
       ) : taken.status === 'active' ? (
         <Button small width={ACTION_WIDTH} color={HUD.action} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
       ) : (
         <View style={{ width: ACTION_WIDTH, alignItems: 'center' }}>
-          <T color={HUD.success} bold>
+          <T color={HUD.success} bold variant="label">
             Complete
           </T>
         </View>
@@ -57,9 +80,9 @@ function CalendarHustles() {
     <View style={{ gap: 4 }}>
       <View style={{ gap: 4, marginBottom: 12 }}>
       {!cal.configured ? (
-        <T muted size={12}>Add your Google client ID to import today's appointments (see Account).</T>
+        <T muted variant="caption">Add your Google client ID to import today's appointments (see Account).</T>
       ) : cal.connected ? (
-        <T muted size={12}>
+        <T muted variant="caption">
           {cal.syncing
             ? 'Syncing Google Calendar…'
             : cal.lastSync
@@ -70,16 +93,16 @@ function CalendarHustles() {
         <View style={styles.row}>
           <Pressable accessibilityRole="link" onPress={() => syncCalendar(dispatch, true)}>
             {({ hovered }: { hovered?: boolean }) => (
-              <Text style={{ color: HUD.reputation, fontSize: 13, fontWeight: '700', textDecorationLine: hovered ? 'underline' : 'none' }}>
+              <Text style={{ color: HUD.reputation, ...TYPE.label, fontWeight: '700', textDecorationLine: hovered ? 'underline' : 'none' }}>
                 {cal.syncing ? 'Connecting…' : 'Connect Calendar'}
               </Text>
             )}
           </Pressable>
-          <T muted size={12}>One time only. After that, appointments import on their own.</T>
+          <T muted variant="caption">One time only. After that, appointments import on their own.</T>
         </View>
       )}
       {cal.error ? (
-        <T size={12} color={HUD.heat}>
+        <T variant="caption" color={HUD.heat}>
           {cal.error}
         </T>
       ) : null}
@@ -181,7 +204,7 @@ function MyStory() {
   const done = state.stories.filter((s) => s.completedOn);
   return (
     <Panel title="My story">
-      <T muted size={13}>
+      <T muted variant="label">
         Your own long-term goals, split into chapters. {STORY_CHAPTER_XP} XP per chapter, {STORY_COMPLETE_BONUS_XP} XP bonus for finishing.
       </T>
       {active.map((s) => {
@@ -194,7 +217,7 @@ function MyStory() {
               <View style={{ flex: 1 }}>
                 <T bold>{s.title}</T>
               </View>
-              <T muted size={12}>
+              <T muted variant="caption">
                 {finished}/{s.chapters.length}
               </T>
             </View>
@@ -208,7 +231,7 @@ function MyStory() {
                 accessibilityState={{ checked: !!c.doneOn, disabled: c !== next }}
                 style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 4 }}>
                 <T color={c.doneOn ? HUD[s.stat] : HUD.muted}>{c.doneOn ? '■' : '□'}</T>
-                <T size={14} muted={!!c.doneOn || c !== next}>
+                <T variant="label" muted={!!c.doneOn || c !== next}>
                   Ch. {i + 1}: {c.title}
                   {c === next ? '  · tap when done' : ''}
                 </T>
@@ -218,7 +241,7 @@ function MyStory() {
         );
       })}
       {done.map((s) => (
-        <T key={s.id} size={13} color={HUD[s.stat]}>
+        <T key={s.id} variant="label" color={HUD[s.stat]}>
           ★ {s.title} · finished {s.completedOn}
         </T>
       ))}
@@ -247,7 +270,7 @@ export default function MissionsScreen() {
   return (
     <Screen>
       <Panel title="Today's hustles">
-        <Text style={{ color: HUD.muted, fontSize: 13, fontWeight: '500' }}>
+        <Text style={{ color: HUD.muted, ...TYPE.label, fontWeight: '500' }}>
           Your appointments, plus picks for your weakest stat.{' '}
           <Text style={{ color: HUD.pink, fontWeight: '700' }}>Finish them before your set bedtime.</Text>
         </Text>
@@ -266,21 +289,21 @@ export default function MissionsScreen() {
       <MyStory />
 
       <Panel title="Side jobs">
-        <T muted size={13}>Side jobs for extra XP. Skipping them never costs you Reputation.</T>
+        <T muted variant="label">Side jobs for extra XP. Skipping them never costs you Reputation.</T>
         {optional.map((m) => (
           <MissionRow key={m.id} m={m} optional />
         ))}
       </Panel>
 
       <Panel title="History">
-        {history.length === 0 ? <T muted size={13}>Nothing yet.</T> : null}
+        {history.length === 0 ? <T muted variant="label">Nothing yet.</T> : null}
         {history.map((m) => (
           <View key={`${m.id}@${m.acceptedOn}`} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <T size={13}>
+            <T variant="label">
               {m.acceptedOn} · {m.title}
               {m.optional ? ' (optional)' : ''}
             </T>
-            <T size={13} color={m.status === 'completed' ? HUD.success : m.status === 'failed' ? HUD.heat : HUD.muted}>
+            <T variant="label" color={m.status === 'completed' ? HUD.success : m.status === 'failed' ? HUD.heat : HUD.muted}>
               {m.status}
             </T>
           </View>
