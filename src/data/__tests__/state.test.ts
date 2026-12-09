@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
+import { TARGET_MISSION_XP_30 } from '@/engine';
 import { HUSTLES, optionalBoard, dailyBoard } from '@/game/missions';
 
 import { expireMissions, INITIAL_STATE, reducer } from '../state';
@@ -34,14 +35,16 @@ describe('optional missions', () => {
     const board = new Set(dailyBoard(D, scores).map((m) => m.id));
     expect(opt.some((m) => board.has(m.id))).toBe(false);
   });
-  it('lapse instead of failing and never hurt Reliability', () => {
+  it('lapse instead of failing, and only finished missions feed the stat', () => {
     let s = reducer(INITIAL_STATE, { type: 'acceptMission', date: D, mission: HUSTLES[0], optional: true });
     s = reducer(s, { type: 'acceptMission', date: D, mission: HUSTLES[1] });
     s = reducer(s, { type: 'completeMission', date: D, id: HUSTLES[1].id });
     s = expireMissions(s, '2026-12-08');
     expect(s.missions.find((m) => m.id === HUSTLES[0].id)?.status).toBe('lapsed');
-    const rel = computeStats(s, '2026-12-08').reputation.subs.find((x) => x.key === 'reliability');
-    expect(rel?.value).toBe(1);
+    const stats = computeStats(s, '2026-12-08');
+    const sub = stats[HUSTLES[1].stat].subs.find((x) => x.key === 'missions');
+    expect(sub?.value).toBeCloseTo(HUSTLES[1].xp / TARGET_MISSION_XP_30);
+    expect(stats[HUSTLES[1].stat].score).toBe(Math.round((100 * HUSTLES[1].xp) / TARGET_MISSION_XP_30));
   });
   it('still fails required missions', () => {
     let s = reducer(INITIAL_STATE, { type: 'acceptMission', date: D, mission: HUSTLES[0] });

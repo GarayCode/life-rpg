@@ -46,7 +46,7 @@ export const SUB_LABELS: Record<string, string> = {
   netWorth: 'Net worth trend',
   mastery: 'Mastery',
   practice: 'Practice',
-  reliability: 'Reliability',
+  missions: 'Missions',
   crew: 'Crew',
   standing: 'Standing',
   heat: 'Heat',
