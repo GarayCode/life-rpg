@@ -14,7 +14,7 @@ import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
 /** Done buttons share one width so the column lines up. */
-const ACTION_WIDTH = 84;
+const ACTION_WIDTH = 76;
 
 function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?: boolean; removable?: boolean }) {
   const { state, today, dispatch } = useGame();
@@ -30,22 +30,26 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
           {STAT_LABELS[m.stat]} · {m.xp} XP
           {m.location ? ` · ${m.location}` : ''}
         </T>
+        {removable && taken?.status !== 'completed' ? (
+          <>
+            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${m.title}`} onPress={() => setConfirming(true)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingTop: 2 }}>
+              <T muted variant="caption">
+                Remove
+              </T>
+            </Pressable>
+            <ConfirmModal
+              visible={confirming}
+              title="Remove?"
+              message={`Are you sure you want to remove "${m.title}"?`}
+              onCancel={() => setConfirming(false)}
+              onConfirm={() => {
+                setConfirming(false);
+                dispatch({ type: 'dismissHustle', date: today, id: m.id });
+              }}
+            />
+          </>
+        ) : null}
       </View>
-      {removable && taken?.status !== 'completed' ? (
-        <>
-          <Button small plain label="Remove" color={HUD.muted} onPress={() => setConfirming(true)} />
-          <ConfirmModal
-            visible={confirming}
-            title="Remove?"
-            message={`Are you sure you want to remove "${m.title}"?`}
-            onCancel={() => setConfirming(false)}
-            onConfirm={() => {
-              setConfirming(false);
-              dispatch({ type: 'dismissHustle', date: today, id: m.id });
-            }}
-          />
-        </>
-      ) : null}
       {!taken ? (
         <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => {
             // One tap: accept and complete together.
@@ -56,7 +60,7 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
         <Button small width={ACTION_WIDTH} color={HUD.action} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
       ) : (
         <View style={{ width: ACTION_WIDTH, alignItems: 'center' }}>
-          <T color={HUD.success} bold>
+          <T color={HUD.success} bold variant="label">
             Complete
           </T>
         </View>
