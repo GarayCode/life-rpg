@@ -12,7 +12,7 @@ import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
-/** Accept and Done share one width so the column lines up. */
+/** Done buttons share one width so the column lines up. */
 const ACTION_WIDTH = 84;
 
 function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?: boolean; removable?: boolean }) {
@@ -46,7 +46,11 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
         </>
       ) : null}
       {!taken ? (
-        <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
+        <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => {
+            // One tap: accept and complete together.
+            dispatch({ type: 'acceptMission', date: today, mission: m, optional });
+            dispatch({ type: 'completeMission', date: today, id: m.id });
+          }} />
       ) : taken.status === 'active' ? (
         <Button small width={ACTION_WIDTH} color={HUD.action} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
       ) : (
