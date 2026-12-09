@@ -144,9 +144,12 @@ describe('reputationScore', () => {
     expect(reputationScore({ crewHours7: 5, heat: 0 }).score).toBe(100);
     expect(reputationScore({ crewHours7: 5, heat: 5 }).score).toBe(Math.round((100 * 0.25) / 0.4));
   });
-  it('weights reliability most', () => {
-    const r = reputationScore({ missionsAccepted30: 10, missionsCompletedOnTime30: 5, crewHours7: 5, standingPoints30: 4, heat: 0 });
+  it('weights missions most', () => {
+    const r = reputationScore({ missionXp30: 225, crewHours7: 5, standingPoints30: 4, heat: 0 });
     expect(r.score).toBe(80);
+  });
+  it('one small mission is nowhere near 100', () => {
+    expect(reputationScore({ missionXp30: 30, heat: 0 }).score).toBeLessThan(40);
   });
 });
 

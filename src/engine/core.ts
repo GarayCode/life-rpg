@@ -18,6 +18,14 @@ export function combine(subs: SubScore[]): number | null {
   return Math.round((100 * sum) / totalWeight);
 }
 
+/** Mission XP a stat needs over 30 days to max its Missions sub-score: about three hustles a week. */
+export const TARGET_MISSION_XP_30 = 450;
+
+/** Missions sub-score: XP from finished missions for this stat in the last 30 days. Null until the first one. */
+export function missionsSub(xp30: number | undefined, weight: number): SubScore {
+  return { key: 'missions', weight, value: xp30 ? clamp01(xp30 / TARGET_MISSION_XP_30) : null };
+}
+
 export const DECAY_GRACE_DAYS = 14;
 export const DECAY_RATE = 0.02;
 
