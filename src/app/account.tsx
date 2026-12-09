@@ -14,7 +14,7 @@ function SignIn() {
     return (
       <Panel title="Account">
         <T>Local mode</T>
-        <T muted size={13}>
+        <T muted variant="label">
           Everything is saved on this device. Set EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_ANON_KEY to turn on sign-in and sync.
         </T>
       </Panel>
@@ -32,7 +32,7 @@ function SignIn() {
           setStatus(error ? error.message : 'Check your inbox for the link.');
         }}
       />
-      {status ? <T muted size={13}>{status}</T> : null}
+      {status ? <T muted variant="label">{status}</T> : null}
     </Panel>
   );
 }
@@ -43,9 +43,9 @@ function GoogleCalendarPanel() {
   return (
     <Panel title="Google Calendar">
       {!cal.supported ? (
-        <T muted size={13}>Calendar import works in the web app for now. The phone version arrives with the phone build.</T>
+        <T muted variant="label">Calendar import works in the web app for now. The phone version arrives with the phone build.</T>
       ) : !cal.configured ? (
-        <T muted size={13}>
+        <T muted variant="label">
           Set EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID in .env.local to your Google OAuth client ID, then restart the app.
         </T>
       ) : cal.connected ? (
@@ -55,12 +55,12 @@ function GoogleCalendarPanel() {
         </>
       ) : (
         <>
-          <T muted size={13}>Read-only: GTA IRL can see today's events but never changes your calendar.</T>
+          <T muted variant="label">Read-only: GTA IRL can see today's events but never changes your calendar.</T>
           <Button label={cal.syncing ? 'Connecting…' : 'Connect Google Calendar'} onPress={() => syncCalendar(dispatch, true)} />
         </>
       )}
       {cal.error ? (
-        <T size={12} color={HUD.heat}>
+        <T variant="caption" color={HUD.heat}>
           {cal.error}
         </T>
       ) : null}
@@ -85,7 +85,7 @@ function HomePanel() {
       />
       <Button label="Save home" color={HUD.pink} onPress={() => dispatch({ type: 'setHome', address })} />
       {state.homeAddress && !dirty ? (
-        <T muted size={13}>Marked on the Map. Routes start here when your location isn't shared.</T>
+        <T muted variant="label">Marked on the Map. Routes start here when your location isn't shared.</T>
       ) : null}
       {state.homeAddress ? (
         <Button label="Clear" small color={HUD.muted} onPress={() => dispatch({ type: 'setHome', address: '' })} />
@@ -118,7 +118,7 @@ export default function AccountScreen() {
       <HomePanel />
       <GoogleCalendarPanel />
       <Panel title="Data">
-        <T muted size={13}>Clears everything logged on this device.</T>
+        <T muted variant="label">Clears everything logged on this device.</T>
         <Button label="Reset local data" color={HUD.heat} onPress={() => dispatch({ type: 'reset' })} />
       </Panel>
     </Screen>
