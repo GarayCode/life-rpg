@@ -248,7 +248,7 @@ export default function MissionsScreen() {
     <Screen>
       <Panel title="Today's hustles">
         <Text style={{ color: HUD.text, fontSize: 13, fontWeight: '500' }}>
-          Your appointments, plus picks for your weakest stat.{' '}
+          Your goals, plus picks for your weakest stat.{' '}
           <Text style={{ color: HUD.pink, fontWeight: '700' }}>Finish before going to bed.</Text>
         </Text>
         <CalendarHustles />
