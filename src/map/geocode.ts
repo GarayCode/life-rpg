@@ -11,6 +11,9 @@ const MISS_TTL_MS = 86_400_000;
 const MIN_GAP_MS = 1100;
 
 type Cache = Record<string, LatLng | { miss: number }>;
+const NAME_CACHE_KEY = 'life-rpg/place-names/v1';
+/** `name: null` means the spot has no name; retried after a day like a geocode miss. */
+type NameCache = Record<string, { name: string | null; at: number }>;
 
 export type GeocoderDeps = {
   fetch: typeof fetch;
@@ -60,10 +63,33 @@ export function candidates(q: string): string[] {
   return [...new Set(out.filter((c) => c.length >= 3))];
 }
 
+/**
+ * The venue named in the location text itself, if any: "Joe's Steakhouse, 60 E Grand Ave, …" → "Joe's Steakhouse",
+ * "Wrigley Field, Chicago" → "Wrigley Field". Undefined when the text leads with a street address.
+ */
+export function venueFromText(q: string): string | undefined {
+  const parts = q.split(',').map((p) => dropUnit(p.trim())).filter(Boolean);
+  if (!parts.length) return undefined;
+  const street = parts.findIndex((p) => /^\d+[a-z]?\s+\S/i.test(p));
+  if (street === 0) return undefined;
+  return street > 0 ? parts.slice(0, street).join(', ') : parts[0];
+}
+
+/** "700 Old Hickory Blvd #204, Brentwood, TN 37027" → "700 Old Hickory Blvd". */
+export function shortAddress(q: string): string {
+  const parts = q.split(',').map((p) => p.trim()).filter(Boolean);
+  const street = parts.find((p) => /^\d+[a-z]?\s+\S/i.test(p));
+  return dropUnit(street ?? parts[0] ?? q.trim()) || q.trim();
+}
+
 export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
   let cache: Cache = {};
+  let names: NameCache = {};
   try {
     cache = JSON.parse(deps.storage?.getItem(CACHE_KEY) ?? '{}') ?? {};
+  } catch {}
+  try {
+    names = JSON.parse(deps.storage?.getItem(NAME_CACHE_KEY) ?? '{}') ?? {};
   } catch {}
   let last = 0;
   let queue: Promise<unknown> = Promise.resolve();
@@ -74,10 +100,20 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
     } catch {}
   };
 
-  async function lookup(q: string): Promise<LatLng | null> {
+  const persistNames = () => {
+    try {
+      deps.storage?.setItem(NAME_CACHE_KEY, JSON.stringify(names));
+    } catch {}
+  };
+
+  async function throttle() {
     const wait = last + MIN_GAP_MS - deps.now();
     if (wait > 0) await deps.sleep(wait);
     last = deps.now();
+  }
+
+  async function lookup(q: string): Promise<LatLng | null> {
+    await throttle();
     const params = new URLSearchParams({ q, format: 'jsonv2', limit: '1' });
     const res = await deps.fetch(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`Geocoder error ${res.status}`);
@@ -113,5 +149,45 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
     return job;
   }
 
-  return { geocode };
+  /** Name of the building or business at a point (OpenStreetMap reverse lookup), or null when it has none. */
+  async function reverseName(at: LatLng): Promise<string | null> {
+    await throttle();
+    const params = new URLSearchParams({ lat: String(at.lat), lon: String(at.lng), format: 'jsonv2', zoom: '18' });
+    const res = await deps.fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, { headers: { Accept: 'application/json' } });
+    if (!res.ok) throw new Error(`Geocoder error ${res.status}`);
+    const hit = (await res.json()) as { name?: string | null };
+    const name = hit.name?.trim();
+    return name ? name : null;
+  }
+
+  /**
+   * Short label for a place: the venue named in the text, else the name of the business at that spot,
+   * else the street address. Lookups share the 1 request a second limit and are cached.
+   */
+  function placeName(query: string, at: LatLng): Promise<string> {
+    const fromText = venueFromText(query);
+    if (fromText) return Promise.resolve(fromText);
+    const fallback = shortAddress(query);
+    const key = normalise(query);
+    const cached = () => {
+      const c = names[key];
+      if (!c) return undefined;
+      if (c.name !== null) return c.name;
+      return deps.now() - c.at < MISS_TTL_MS ? fallback : undefined;
+    };
+    const now = cached();
+    if (now !== undefined) return Promise.resolve(now);
+    const job = queue.then(async () => {
+      const again = cached();
+      if (again !== undefined) return again;
+      const name = await reverseName(at).catch(() => null);
+      names[key] = { name, at: deps.now() };
+      persistNames();
+      return name ?? fallback;
+    });
+    queue = job.catch(() => undefined);
+    return job;
+  }
+
+  return { geocode, placeName };
 }

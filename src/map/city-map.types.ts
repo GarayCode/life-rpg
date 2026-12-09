@@ -1,8 +1,11 @@
 import type { LatLng } from './geocode';
 import type { MapItem } from './items';
 
-/** `stopNo` is the item's position in today's planned route, when there is one. */
-export type PlacedItem = MapItem & { at: LatLng; stopNo?: number };
+/**
+ * `stopNo` is the item's position in today's planned route, when there is one.
+ * `place` is the business or venue name at the spot, else its street address.
+ */
+export type PlacedItem = MapItem & { at: LatLng; stopNo?: number; place?: string };
 
 export type CityMapProps = {
   items: PlacedItem[];
