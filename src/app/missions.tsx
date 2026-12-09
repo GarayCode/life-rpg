@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useGame } from '@/data/store';
 import { dailyBoard, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate } from '@/game/missions';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
+import { ConfirmModal } from '@/hud/confirm-modal';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
 import { TYPE } from '@/hud/type';
@@ -12,12 +13,13 @@ import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
-/** Accept and Done share one width so the column lines up. */
+/** Done buttons share one width so the column lines up. */
 const ACTION_WIDTH = 84;
 
 function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?: boolean; removable?: boolean }) {
   const { state, today, dispatch } = useGame();
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
+  const [confirming, setConfirming] = useState(false);
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
       <StatIcon stat={m.stat} />
@@ -30,10 +32,26 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
         </T>
       </View>
       {removable && taken?.status !== 'completed' ? (
-        <Button small label="Remove" color={HUD.muted} onPress={() => dispatch({ type: 'dismissHustle', date: today, id: m.id })} />
+        <>
+          <Button small plain label="Remove" color={HUD.muted} onPress={() => setConfirming(true)} />
+          <ConfirmModal
+            visible={confirming}
+            title="Remove?"
+            message={`Are you sure you want to remove "${m.title}"?`}
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => {
+              setConfirming(false);
+              dispatch({ type: 'dismissHustle', date: today, id: m.id });
+            }}
+          />
+        </>
       ) : null}
       {!taken ? (
-        <Button small width={ACTION_WIDTH} label="Accept" color={HUD.action} onPress={() => dispatch({ type: 'acceptMission', date: today, mission: m, optional })} />
+        <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => {
+            // One tap: accept and complete together.
+            dispatch({ type: 'acceptMission', date: today, mission: m, optional });
+            dispatch({ type: 'completeMission', date: today, id: m.id });
+          }} />
       ) : taken.status === 'active' ? (
         <Button small width={ACTION_WIDTH} color={HUD.action} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
       ) : (

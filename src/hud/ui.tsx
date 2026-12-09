@@ -43,6 +43,7 @@ export function Button({
   small,
   width,
   filled,
+  plain,
 }: {
   label: string;
   onPress: () => void;
@@ -52,12 +53,14 @@ export function Button({
   width?: DimensionValue;
   /** Solid background in `color` with white text. */
   filled?: boolean;
+  /** Text only, dimmed: no border or background, still tappable. */
+  plain?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.button, small && styles.buttonSmall, { borderColor: color, opacity: pressed ? 0.6 : 1 }, filled ? { backgroundColor: color } : null, width ? { width, justifyContent: 'center', alignSelf: 'center' } : null]}>
+      style={({ pressed }) => [styles.button, small && styles.buttonSmall, { borderColor: color, opacity: (pressed ? 0.6 : 1) * (plain ? 0.55 : 1) }, filled ? { backgroundColor: color } : null, plain ? { borderWidth: 0, borderColor: 'transparent' } : null, width ? { width, justifyContent: 'center', alignSelf: 'center' } : null]}>
       <Text style={[styles.buttonText, { color: filled ? '#FFFFFF' : color, textAlign: 'center' }]}>{label}</Text>
     </Pressable>
   );
