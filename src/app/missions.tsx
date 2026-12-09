@@ -19,6 +19,8 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
   const { state, today, dispatch } = useGame();
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
   const [confirming, setConfirming] = useState(false);
+  // Finished: drop it from the list (it moves to History).
+  if (state.missions.some((x) => x.id === m.id && x.acceptedOn === today && x.status === 'completed')) return null;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
       <StatIcon stat={m.stat} />
@@ -259,7 +261,7 @@ export default function MissionsScreen() {
   };
   const board = dailyBoard(today, scores);
   const optional = optionalBoard(today, scores);
-  const history = state.missions.filter((m) => m.acceptedOn !== today).slice(-10).reverse();
+  const history = state.missions.filter((m) => m.acceptedOn !== today || m.status === 'completed').slice(-10).reverse();
   const custom = state.missions.filter((m) => m.id.startsWith('custom:') && m.acceptedOn === today);
 
   return (

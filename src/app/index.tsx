@@ -69,7 +69,10 @@ export default function HudScreen() {
               accessibilityRole="button"
               style={{ gap: 6, paddingVertical: 4 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <T bold>{STAT_LABELS[key]}</T>
+                <T bold>
+                  {STAT_LABELS[key]}
+                  {state.statXp[key] ? ` · ${state.statXp[key].toLocaleString('en-US')} XP` : ''}
+                </T>
                 <T bold color={color}>{score === null ? 'No data' : score}</T>
               </View>
               <Bar value={(score ?? 0) / 100} color={color} />

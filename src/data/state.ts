@@ -26,6 +26,8 @@ export type GameState = {
   /** Home address from the Account tab; marked on the Map and used as the route start. */
   homeAddress: string;
   totalXp: number;
+  /** XP earned from completed missions, per stat category. */
+  statXp: Record<StatKey, number>;
   cashHidden: boolean;
 };
 
@@ -43,6 +45,7 @@ export const INITIAL_STATE: GameState = {
   locationFixes: {},
   homeAddress: '',
   totalXp: 0,
+  statXp: { health: 0, money: 0, skills: 0, reputation: 0 },
   cashHidden: true,
 };
 
@@ -73,7 +76,7 @@ const missionKey = (m: { id: string; acceptedOn: string }) => `${m.id}@${m.accep
 export function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'hydrate':
-      return { ...INITIAL_STATE, ...action.state };
+      return { ...INITIAL_STATE, ...action.state, statXp: { ...INITIAL_STATE.statXp, ...action.state.statXp } };
     case 'logHealth': {
       const existing = state.healthDays.find((d) => d.date === action.date);
       const merged: HealthDay = { ...existing, ...action.data, date: action.date };
@@ -124,6 +127,7 @@ export function reducer(state: GameState, action: Action): GameState {
         ...state,
         missions: state.missions.map((m) => (m === target ? { ...m, status: 'completed' } : m)),
         totalXp: state.totalXp + xp,
+        statXp: { ...state.statXp, [target.stat]: (state.statXp[target.stat] ?? 0) + xp },
       };
     }
     case 'setHome':
@@ -187,7 +191,12 @@ export function reducer(state: GameState, action: Action): GameState {
       const finished = chapters.every((c) => c.doneOn);
       const xp = Math.round((STORY_CHAPTER_XP + (finished ? STORY_COMPLETE_BONUS_XP : 0)) * mult);
       const updated: Story = { ...story, chapters, ...(finished ? { completedOn: action.date } : {}) };
-      return { ...state, stories: state.stories.map((s) => (s === story ? updated : s)), totalXp: state.totalXp + xp };
+      return {
+        ...state,
+        stories: state.stories.map((s) => (s === story ? updated : s)),
+        totalXp: state.totalXp + xp,
+        statXp: { ...state.statXp, [story.stat]: (state.statXp[story.stat] ?? 0) + xp },
+      };
     }
     case 'removeStory':
       return { ...state, stories: state.stories.filter((s) => s.id !== action.storyId) };
