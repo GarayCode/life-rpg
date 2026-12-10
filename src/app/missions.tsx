@@ -268,10 +268,17 @@ export default function MissionsScreen() {
   const optional = optionalBoard(today, scores);
   const history = state.missions.filter((m) => m.acceptedOn !== today || m.status === 'completed').slice(-10).reverse();
   const custom = state.missions.filter((m) => m.id.startsWith('custom:') && m.acceptedOn === today);
+  const todayLabel = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
 
   return (
     <Screen>
       <Panel title="TODAY'S MISSIONS">
+        <Text style={{ color: HUD.muted, ...TYPE.label, fontWeight: '700', letterSpacing: 0.3 }}>{todayLabel}</Text>
         <Text style={{ color: HUD.text, ...TYPE.label, fontWeight: '500' }}>
           Your goals, plus picks for your weakest stat.{' '}
           <Text style={{ color: HUD.pink, fontWeight: '700' }}>Finish before going to bed.</Text>
