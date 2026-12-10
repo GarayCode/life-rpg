@@ -63,3 +63,7 @@ export const Spacing = {
 
 export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
 export const MaxContentWidth = 800;
+/** Below this window width the web top bar switches to its compact phone layout. */
+export const NarrowWidth = 560;
+/** Space the web top bar takes above screen content. */
+export const webTopInset = (width: number) => (width < NarrowWidth ? 72 : 88);

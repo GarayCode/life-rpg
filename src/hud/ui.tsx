@@ -1,16 +1,18 @@
 import type { ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View, type DimensionValue, type TextInputProps } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type DimensionValue, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BottomTabInset, MaxContentWidth } from '@/constants/theme';
+import { BottomTabInset, MaxContentWidth, webTopInset } from '@/constants/theme';
 
 import { HEADER_FONT, HUD } from './palette';
+import { MAX_FONT_SCALE, TAP_TARGET, TYPE, type TypeVariant } from './type';
 
 export function Screen({ children }: { children: ReactNode }) {
+  const { width } = useWindowDimensions();
   return (
     <View style={styles.root}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.scroll}>
+        <ScrollView contentContainerStyle={[styles.scroll, Platform.OS === 'web' && { paddingTop: webTopInset(width) }]}>
           <View style={styles.column}>{children}</View>
         </ScrollView>
       </SafeAreaView>
@@ -42,6 +44,7 @@ export function Button({
   small,
   width,
   filled,
+  plain,
 }: {
   label: string;
   onPress: () => void;
@@ -51,12 +54,14 @@ export function Button({
   width?: DimensionValue;
   /** Solid background in `color` with white text. */
   filled?: boolean;
+  /** Text only, dimmed: no border or background, still tappable. */
+  plain?: boolean;
 }) {
   return (
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      style={({ pressed }) => [styles.button, small && styles.buttonSmall, { borderColor: color, opacity: pressed ? 0.6 : 1 }, filled ? { backgroundColor: color } : null, width ? { width, justifyContent: 'center', alignSelf: 'center' } : null]}>
+      style={({ pressed }) => [styles.button, small && styles.buttonSmall, { borderColor: color, opacity: (pressed ? 0.6 : 1) * (plain ? 0.55 : 1) }, filled ? { backgroundColor: color } : null, plain ? { borderWidth: 0, borderColor: 'transparent' } : null, width ? { width, justifyContent: 'center', alignSelf: 'center' } : null]}>
       <Text style={[styles.buttonText, { color: filled ? '#FFFFFF' : color, textAlign: 'center' }]}>{label}</Text>
     </Pressable>
   );
@@ -71,24 +76,44 @@ export function Field({ label, ...props }: TextInputProps & { label: string }) {
   );
 }
 
-export function T({ children, muted, size = 15, bold, color }: { children: ReactNode; muted?: boolean; size?: number; bold?: boolean; color?: string }) {
+export function T({
+  children,
+  muted,
+  variant = 'body',
+  size,
+  bold,
+  color,
+}: {
+  children: ReactNode;
+  muted?: boolean;
+  /** Type scale step; see `TYPE`. */
+  variant?: TypeVariant;
+  /** One-off size override. Prefer `variant`. */
+  size?: number;
+  bold?: boolean;
+  color?: string;
+}) {
   return (
-    <Text style={{ color: color ?? (muted ? HUD.muted : HUD.text), fontSize: size, fontWeight: bold ? '700' : '500' }}>{children}</Text>
+    <Text
+      maxFontSizeMultiplier={MAX_FONT_SCALE}
+      style={[TYPE[variant], size ? { fontSize: size, lineHeight: Math.round(size * 1.3) } : null, { color: color ?? (muted ? HUD.muted : HUD.text), fontWeight: bold ? '700' : '500' }]}>
+      {children}
+    </Text>
   );
 }
 
 export const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: HUD.bg },
-  scroll: { paddingHorizontal: 16, paddingTop: Platform.OS === 'web' ? 88 : 16, paddingBottom: BottomTabInset + 96, alignItems: 'center' },
+  scroll: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: BottomTabInset + 96, alignItems: 'center' },
   column: { width: '100%', maxWidth: MaxContentWidth, gap: 12 },
-  panel: { backgroundColor: HUD.panel, borderColor: HUD.panelEdge, borderWidth: 1, borderRadius: 12, padding: 14, gap: 10 },
-  panelTitle: { color: HUD.header, fontFamily: HEADER_FONT, fontSize: 20, letterSpacing: 1 },
+  panel: { backgroundColor: HUD.panel, borderColor: HUD.panelEdge, borderWidth: 1, borderRadius: 12, padding: 16, gap: 12 },
+  panelTitle: { color: HUD.header, fontFamily: HEADER_FONT, ...TYPE.title, letterSpacing: 1 },
   barTrack: { backgroundColor: HUD.panelEdge, borderRadius: 6, overflow: 'hidden' },
-  button: { borderWidth: 1.5, borderRadius: 8, paddingVertical: 10, paddingHorizontal: 14, alignItems: 'center' },
-  buttonSmall: { paddingVertical: 6, paddingHorizontal: 10 },
-  buttonText: { fontWeight: '700', fontSize: 14, letterSpacing: 0.5 },
+  button: { borderWidth: 1.5, borderRadius: 8, minHeight: TAP_TARGET, paddingVertical: 10, paddingHorizontal: 16, alignItems: 'center', justifyContent: 'center' },
+  buttonSmall: { minHeight: 38, paddingVertical: 6, paddingHorizontal: 12 },
+  buttonText: { fontWeight: '700', ...TYPE.button, letterSpacing: 0.5 },
   field: { flex: 1, minWidth: 140, gap: 4 },
-  fieldLabel: { color: HUD.muted, fontSize: 12 },
-  input: { color: HUD.text, backgroundColor: HUD.bg, borderColor: HUD.panelEdge, borderWidth: 1, borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8, fontSize: 15 },
+  fieldLabel: { color: HUD.muted, ...TYPE.caption },
+  input: { color: HUD.text, backgroundColor: HUD.bg, borderColor: HUD.panelEdge, borderWidth: 1, borderRadius: 8, minHeight: TAP_TARGET, paddingHorizontal: 12, paddingVertical: 10, ...TYPE.input },
   row: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' },
 });
