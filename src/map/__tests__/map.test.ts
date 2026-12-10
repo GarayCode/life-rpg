@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { INITIAL_STATE, reducer } from '@/data/state';
 import { HUSTLES } from '@/game/missions';
 
-import { candidates, createGeocoder, isPlace } from '../geocode';
+import { candidates, createGeocoder, isPlace, shortAddress, venueFromText } from '../geocode';
 import { directionsUrl, mapItems } from '../items';
 import { CITY, nightCity } from '../style';
 
@@ -123,5 +123,36 @@ describe('candidates', () => {
     await deps.sleep(86_400_001);
     await g.geocode('Somewhere odd');
     expect(deps.calls.mock.calls.length).toBeGreaterThan(n);
+  });
+});
+
+describe('place names', () => {
+  it('reads the venue from the location text', () => {
+    expect(venueFromText("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toBe("Joe's Steakhouse");
+    expect(venueFromText('Wrigley Field, Chicago')).toBe('Wrigley Field');
+    expect(venueFromText('700 Old Hickory Blvd #204, Brentwood, TN 37027')).toBeUndefined();
+    expect(shortAddress('700 Old Hickory Blvd #204, Brentwood, TN 37027')).toBe('700 Old Hickory Blvd');
+  });
+  it('looks up the business at a street address, falls back to the address, and caches', async () => {
+    const store: Record<string, string> = {};
+    let t = 0;
+    const names: Record<string, string> = { '36.03': 'Brentwood Dental' };
+    const fetch = vi.fn(async (url: string) => {
+      const lat = new URL(url).searchParams.get('lat') as string;
+      return { ok: true, json: async () => ({ name: names[lat] ?? '' }) } as Response;
+    });
+    const deps = {
+      fetch: fetch as unknown as typeof globalThis.fetch,
+      storage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v) },
+      now: () => t,
+      sleep: async (ms: number) => void (t += ms),
+    };
+    const g = createGeocoder(deps);
+    expect(await g.placeName('700 Old Hickory Blvd #204, Brentwood, TN', { lat: 36.03, lng: -86.78 })).toBe('Brentwood Dental');
+    expect(await g.placeName('12 Elm St, Austin, TX', { lat: 30.2, lng: -97.7 })).toBe('12 Elm St');
+    expect(await g.placeName("Joe's Steakhouse, 60 E Grand Ave, Chicago", { lat: 41.89, lng: -87.62 })).toBe("Joe's Steakhouse");
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(await createGeocoder(deps).placeName('700 Old Hickory Blvd #204, Brentwood, TN', { lat: 36.03, lng: -86.78 })).toBe('Brentwood Dental');
+    expect(fetch).toHaveBeenCalledTimes(2);
   });
 });

@@ -163,7 +163,7 @@ function AddHustle() {
   const [stat, setStat] = useState<StatKey>('health');
   const [xp, setXp] = useState(40);
   const [location, setLocation] = useState('');
-  if (!open) return <Button label="+ Add Hustle" color={HUD.pink} filled width="50%" onPress={() => setOpen(true)} />;
+  if (!open) return <Button label="+ Add Mission" color={HUD.pink} filled width="50%" onPress={() => setOpen(true)} />;
   const add = () => {
     const name = title.trim();
     if (name) {
@@ -266,13 +266,20 @@ export default function MissionsScreen() {
   const optional = optionalBoard(today, scores);
   const history = state.missions.filter((m) => m.acceptedOn !== today).slice(-10).reverse();
   const custom = state.missions.filter((m) => m.id.startsWith('custom:') && m.acceptedOn === today);
+  const todayLabel = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', {
+    weekday: 'long',
+    month: 'long',
+    day: 'numeric',
+    year: 'numeric',
+  });
 
   return (
     <Screen>
-      <Panel title="Today's hustles">
-        <Text style={{ color: HUD.muted, ...TYPE.label, fontWeight: '500' }}>
-          Your appointments, plus picks for your weakest stat.{' '}
-          <Text style={{ color: HUD.pink, fontWeight: '700' }}>Finish them before your set bedtime.</Text>
+      <Panel title="TODAY'S MISSIONS">
+        <Text style={{ color: HUD.muted, ...TYPE.label, fontWeight: '700', letterSpacing: 0.3 }}>{todayLabel}</Text>
+        <Text style={{ color: HUD.text, ...TYPE.label, fontWeight: '500' }}>
+          Your goals, plus picks for your weakest stat.{' '}
+          <Text style={{ color: HUD.pink, fontWeight: '700' }}>Finish before going to bed.</Text>
         </Text>
         <CalendarHustles />
         {board

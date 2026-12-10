@@ -39,9 +39,26 @@ export default function MapScreen() {
     };
   }, [items, coords]);
 
+  const [places, setPlaces] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    for (const item of items) {
+      const at = coords[item.location];
+      if (!at || item.location in places) continue;
+      geocoder
+        .placeName(item.location, at)
+        .then((name) => live && setPlaces((p) => ({ ...p, [item.location]: name })))
+        .catch(() => undefined);
+    }
+    return () => {
+      live = false;
+    };
+  }, [items, coords, places]);
+
   const placed: PlacedItem[] = useMemo(
-    () => items.flatMap((i) => (coords[i.location] ? [{ ...i, at: coords[i.location] as LatLng }] : [])),
-    [items, coords],
+    () =>
+      items.flatMap((i) => (coords[i.location] ? [{ ...i, at: coords[i.location] as LatLng, place: places[i.location] }] : [])),
+    [items, coords, places],
   );
   const [home, setHome] = useState<LatLng | null>(null);
   useEffect(() => {
