@@ -264,7 +264,6 @@ export default function MissionsScreen() {
   };
   const board = dailyBoard(today, scores);
   const optional = optionalBoard(today, scores);
-  const history = state.missions.filter((m) => m.acceptedOn !== today).slice(-10).reverse();
   const custom = state.missions.filter((m) => m.id.startsWith('custom:') && m.acceptedOn === today);
   const todayLabel = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', {
     weekday: 'long',
@@ -299,21 +298,6 @@ export default function MissionsScreen() {
         <T muted variant="label">Side jobs for extra XP. Skipping them never costs you Reputation.</T>
         {optional.map((m) => (
           <MissionRow key={m.id} m={m} optional />
-        ))}
-      </Panel>
-
-      <Panel title="History">
-        {history.length === 0 ? <T muted variant="label">Nothing yet.</T> : null}
-        {history.map((m) => (
-          <View key={`${m.id}@${m.acceptedOn}`} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <T variant="label">
-              {m.acceptedOn} · {m.title}
-              {m.optional ? ' (optional)' : ''}
-            </T>
-            <T variant="label" color={m.status === 'completed' ? HUD.success : m.status === 'failed' ? HUD.heat : HUD.muted}>
-              {m.status}
-            </T>
-          </View>
         ))}
       </Panel>
     </Screen>
