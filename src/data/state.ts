@@ -71,6 +71,7 @@ export type Action =
   | { type: 'removeStory'; storyId: string }
   | { type: 'editStory'; storyId: string; title: string; stat: StatKey; chapters: { id?: string; title: string }[] }
   | { type: 'editHustle'; id: string; edit: HustleEdit | null }
+  | { type: 'editMission'; date: string; id: string; title: string; stat: StatKey; xp: number; location: string }
   | { type: 'completeMission'; date: string; id: string }
   | { type: 'toggleCash' }
   | { type: 'reset' };
@@ -230,6 +231,20 @@ export function reducer(state: GameState, action: Action): GameState {
       if (action.edit && title) edits[action.id] = { ...action.edit, title, xp: Math.max(5, Math.min(200, Math.round(action.edit.xp) || 0)) };
       else delete edits[action.id];
       return { ...state, hustleEdits: edits };
+    }
+    case 'editMission': {
+      const title = action.title.trim();
+      if (!title) return state;
+      const place = action.location.trim();
+      const xp = Math.max(5, Math.min(200, Math.round(action.xp) || 0));
+      return {
+        ...state,
+        missions: state.missions.map((m) => {
+          if (m.id !== action.id || m.acceptedOn !== action.date || m.status !== 'active') return m;
+          const { location: _old, ...rest } = m;
+          return { ...rest, title, stat: action.stat, xp, ...(place ? { location: place } : {}) };
+        }),
+      };
     }
     case 'removeStory':
       return { ...state, stories: state.stories.filter((s) => s.id !== action.storyId) };

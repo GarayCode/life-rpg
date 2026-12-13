@@ -2,8 +2,8 @@ import type { MissionTemplate } from '@/game/missions';
 import type { StatKey } from '@/hud/palette';
 
 /**
- * Read and edit access to calendar events. The app only ever edits or deletes events it imported
- * into Today's Missions, and only when you tap Edit or Delete on one.
+ * Read and edit access to calendar events. The app only ever edits events it imported into
+ * Today's Missions, and only when you save an Edit on one. It never deletes events.
  */
 export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 
@@ -94,12 +94,6 @@ export async function patchEvent(accessToken: string, eventId: string, p: EventP
     body: JSON.stringify(patchBody(p)),
   });
   await check(res, 'editing');
-}
-
-/** Deletes an event from the user's primary calendar. Guests are not emailed. */
-export async function deleteEvent(accessToken: string, eventId: string): Promise<void> {
-  const res = await fetch(eventUrl(eventId), { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } });
-  await check(res, 'deleting');
 }
 
 /**

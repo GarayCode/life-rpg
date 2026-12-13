@@ -4,7 +4,7 @@ import { localToday } from '@/data/dates';
 import type { Action } from '@/data/state';
 
 import { googleAuthSupported, requestCalendarToken, revokeCalendarToken } from './google-auth';
-import { CalendarAuthError, deleteEvent, eventsToHustles, fetchDayEvents, patchEvent, type EventPatch } from './google-calendar';
+import { CalendarAuthError, eventsToHustles, fetchDayEvents, patchEvent, type EventPatch } from './google-calendar';
 
 export const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
 
@@ -102,12 +102,6 @@ const eventId = (missionId: string) => missionId.replace(/^cal:/, '');
 export async function updateCalendarMission(dispatch: (a: Action) => void, missionId: string, patch: EventPatch) {
   await withToken((t) => patchEvent(t, eventId(missionId), patch));
   await syncCalendar(dispatch, false);
-}
-
-/** Deletes a calendar mission's event from Google Calendar and removes it from today's list. */
-export async function deleteCalendarMission(dispatch: (a: Action) => void, missionId: string) {
-  await withToken((t) => deleteEvent(t, eventId(missionId)));
-  dispatch({ type: 'dismissHustle', date: localToday(), id: missionId });
 }
 
 export function disconnectCalendar() {

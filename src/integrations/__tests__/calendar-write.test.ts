@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { CalendarAuthError, deleteEvent, patchBody, patchEvent, timeOnDate } from '../google-calendar';
+import { patchBody, patchEvent, timeOnDate } from '../google-calendar';
 
 const D = '2026-12-13';
 const local = (h: number, m = 0) => new Date(2026, 11, 13, h, m).toISOString();
@@ -37,17 +37,5 @@ describe('calendar writes', () => {
 
   it('leaves times out when not given', () => {
     expect(patchBody({ title: 'A', location: '' })).toEqual({ summary: 'A', location: '' });
-  });
-
-  it('deletes the event and maps errors', async () => {
-    const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 204 }));
-    vi.stubGlobal('fetch', fetchMock);
-    await deleteEvent('tok', 'abc');
-    expect(fetchMock.mock.calls[0][1].method).toBe('DELETE');
-
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 403 }));
-    await expect(deleteEvent('tok', 'abc')).rejects.toBeInstanceOf(CalendarAuthError);
-    fetchMock.mockResolvedValueOnce(new Response(null, { status: 410 }));
-    await expect(deleteEvent('tok', 'abc')).rejects.toThrow('no longer in your Google Calendar');
   });
 });
