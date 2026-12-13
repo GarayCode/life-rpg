@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { computeStats } from '@/data/stats';
 import { useGame } from '@/data/store';
 import { dailyBoard, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate } from '@/game/missions';
 import { HEADER_FONT, HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
@@ -255,7 +256,9 @@ function MyStory() {
 }
 
 export default function MissionsScreen() {
-  const { state, stats, today } = useGame();
+  const { state, today } = useGame();
+  // Pick today's board from scores without today's missions, so finishing one doesn't reshuffle the list.
+  const stats = computeStats({ ...state, missions: state.missions.filter((m) => m.acceptedOn !== today) }, today);
   const scores = {
     health: stats.health.score,
     money: stats.money.score,
