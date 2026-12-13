@@ -20,10 +20,10 @@ export function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-export function Panel({ title, children }: { title?: string; children: ReactNode }) {
+export function Panel({ title, big, children }: { title?: string; /** Larger header (Missions sections). */ big?: boolean; children: ReactNode }) {
   return (
     <View style={styles.panel}>
-      {title ? <Text style={styles.panelTitle}>{title.toUpperCase()}</Text> : null}
+      {title ? <Text style={[styles.panelTitle, big ? { fontSize: 27, lineHeight: 34 } : null]}>{title.toUpperCase()}</Text> : null}
       {children}
     </View>
   );
