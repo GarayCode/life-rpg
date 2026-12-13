@@ -22,6 +22,8 @@ export type Mission = MissionTemplate & {
   /** Optional side jobs never count against Reliability: unfinished ones lapse instead of failing. */
   optional?: boolean;
   status: 'active' | 'completed' | 'failed' | 'lapsed';
+  /** XP actually paid out on completion, after Heat. */
+  earnedXp?: number;
 };
 
 /** A long-term goal the player writes, split into chapters. */

@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { HUSTLES, optionalBoard, dailyBoard } from '@/game/missions';
 
 import { expireMissions, INITIAL_STATE, reducer } from '../state';
+import { computeDaily, DAILY_GOAL_XP } from '../daily';
 import { computeStats } from '../stats';
 
 const D = '2026-12-07';
@@ -91,5 +92,35 @@ describe('fixLocation', () => {
     expect(s.homeAddress).toBe('1 Main St, Nashville, TN');
     s = reducer(s, { type: 'setHome', address: '' });
     expect(s.homeAddress).toBe('');
+  });
+});
+
+describe('daily stats', () => {
+
+  it('counts XP from missions completed today, per stat, and resets the next day', () => {
+    let s = INITIAL_STATE;
+    const walk = HUSTLES.find((h) => h.id === 'walk-8k')!;
+    const water = HUSTLES.find((h) => h.id === 'hydrate')!;
+    const call = HUSTLES.find((h) => h.id === 'call-crew')!;
+    for (const m of [walk, water, call]) s = reducer(s, { type: 'acceptMission', date: D, mission: m });
+    s = reducer(s, { type: 'completeMission', date: D, id: walk.id });
+    s = reducer(s, { type: 'completeMission', date: D, id: water.id });
+    const today = computeDaily(s, D);
+    expect(today.health.xp).toBe(65);
+    expect(today.health.goal).toBe(DAILY_GOAL_XP);
+    expect(today.health.missions.map((m) => m.title)).toEqual([walk.title, water.title]);
+    expect(today.reputation.xp).toBe(0);
+    expect(computeDaily(s, '2026-03-03').health.xp).toBe(0);
+  });
+
+  it('applies Heat and keeps My Story apart as a bonus', () => {
+    let s: typeof INITIAL_STATE = { ...INITIAL_STATE, heatEvents: [{ date: D, type: 'missedBill' }] };
+    s = reducer(s, { type: 'acceptMission', date: D, mission: HUSTLES[0] });
+    s = reducer(s, { type: 'completeMission', date: D, id: HUSTLES[0].id });
+    s = reducer(s, { type: 'addStory', date: D, title: 'Run a 10k', stat: 'health', chapters: ['5k', '10k'] });
+    s = reducer(s, { type: 'completeChapter', date: D, storyId: s.stories[0].id, chapterId: '1' });
+    const today = computeDaily(s, D);
+    expect(today.health.xp).toBe(Math.round(HUSTLES[0].xp * 0.8));
+    expect(today.storyBonus).toBe(80);
   });
 });
