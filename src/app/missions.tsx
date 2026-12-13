@@ -532,8 +532,8 @@ function MyStory() {
       />
       <ConfirmModal
         visible={!!finishingStory}
-        title="Mission complete?"
-        message={`This is the last chapter. Finish "${(finishingStory?.title ?? '').toUpperCase()}?" Finished stories can't be reopened.`}
+        title="Storyline complete?"
+        message={`That's every chapter. Is "${(finishingStory?.title ?? '').toUpperCase()}" complete?`}
         confirmLabel="Done"
         confirmColor={HUD.pink}
         onCancel={() => setFinishing(null)}
