@@ -21,7 +21,7 @@ const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const AVATAR = require('@/assets/images/avatar.jpg');
 /** Player avatar beside TODAY'S MISSIONS: small square with a pink frame. */
-const AVATAR_STYLE = { width: 48, height: 48, borderRadius: 4, borderWidth: 2, borderColor: HUD.pink } as const;
+const AVATAR_STYLE = { width: 58, height: 58, borderRadius: 4, borderWidth: 2, borderColor: HUD.pink } as const;
 
 /** Done buttons share one width so the column lines up. */
 const ACTION_WIDTH = 76;
@@ -581,8 +581,11 @@ export default function MissionsScreen() {
 
   return (
     <Screen gap={24}>
-      <Panel title="TODAY'S MISSIONS" big leading={<Image source={AVATAR} style={AVATAR_STYLE} accessibilityLabel="Your avatar" />}>
-        <Text style={{ color: HUD.header, ...TYPE.label, fontWeight: '700', letterSpacing: 0.3 }}>{todayLabel}</Text>
+      <Panel
+        title="TODAY'S MISSIONS"
+        big
+        leading={<Image source={AVATAR} style={AVATAR_STYLE} accessibilityLabel="Your avatar" />}
+        subtitle={<Text style={{ color: HUD.header, ...TYPE.label, fontWeight: '700', letterSpacing: 0.3 }}>{todayLabel}</Text>}>
         <Text style={{ color: HUD.text, ...TYPE.label, fontWeight: '500' }}>
           {motivation.lead}{' '}
           <Text style={{ color: HUD.pink, fontWeight: '700' }}>{motivation.push}</Text>
