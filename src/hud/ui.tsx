@@ -20,10 +20,30 @@ export function Screen({ children, gap }: { children: ReactNode; /** Space betwe
   );
 }
 
-export function Panel({ title, big, children }: { title?: string; /** Larger header (Missions sections). */ big?: boolean; children: ReactNode }) {
+export function Panel({
+  title,
+  big,
+  leading,
+  children,
+}: {
+  title?: string;
+  /** Larger header (Missions sections). */
+  big?: boolean;
+  /** Shown left of the title on the same line, e.g. an avatar. */
+  leading?: ReactNode;
+  children: ReactNode;
+}) {
+  const heading = title ? <Text style={[styles.panelTitle, big ? { fontSize: 27, lineHeight: 34 } : null]}>{title.toUpperCase()}</Text> : null;
   return (
     <View style={styles.panel}>
-      {title ? <Text style={[styles.panelTitle, big ? { fontSize: 27, lineHeight: 34 } : null]}>{title.toUpperCase()}</Text> : null}
+      {leading ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
+          {leading}
+          {heading}
+        </View>
+      ) : (
+        heading
+      )}
       {children}
     </View>
   );
