@@ -304,7 +304,7 @@ export default function MissionsScreen() {
       <MyStory />
 
       <Panel title="Side jobs">
-        <T muted variant="label">Side jobs for extra XP. Skipping them never costs you Reputation.</T>
+        <T muted variant="label">Side jobs for extra XP. Increase your skills and reputation.</T>
         {optional.map((m) => (
           <MissionRow key={m.id} m={m} optional />
         ))}
