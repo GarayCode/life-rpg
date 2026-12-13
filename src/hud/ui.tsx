@@ -7,13 +7,13 @@ import { BottomTabInset, MaxContentWidth, webTopInset } from '@/constants/theme'
 import { HEADER_FONT, HUD } from './palette';
 import { MAX_FONT_SCALE, TAP_TARGET, TYPE, type TypeVariant } from './type';
 
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({ children, gap }: { children: ReactNode; /** Space between panels; default 12. */ gap?: number }) {
   const { width } = useWindowDimensions();
   return (
     <View style={styles.root}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
         <ScrollView contentContainerStyle={[styles.scroll, Platform.OS === 'web' && { paddingTop: webTopInset(width) }]}>
-          <View style={styles.column}>{children}</View>
+          <View style={[styles.column, gap !== undefined ? { gap } : null]}>{children}</View>
         </ScrollView>
       </SafeAreaView>
     </View>

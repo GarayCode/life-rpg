@@ -547,7 +547,7 @@ export default function MissionsScreen() {
   });
 
   return (
-    <Screen>
+    <Screen gap={24}>
       <Panel title="TODAY'S MISSIONS" big>
         <Text style={{ color: HUD.header, ...TYPE.label, fontWeight: '700', letterSpacing: 0.3 }}>{todayLabel}</Text>
         <Text style={{ color: HUD.text, ...TYPE.label, fontWeight: '500' }}>
