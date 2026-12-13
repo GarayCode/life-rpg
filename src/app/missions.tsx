@@ -63,7 +63,7 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
       <ConfirmModal
         visible={confirmingDone}
         title="Mission complete?"
-        message={`Did you finish "${m.title}"? You'll earn ${m.xp} XP.`}
+        message={`Did you finish "${m.title}"?`}
         confirmLabel="Done"
         confirmColor={HUD.pink}
         onCancel={() => setConfirmingDone(false)}
