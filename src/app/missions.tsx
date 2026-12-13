@@ -457,6 +457,8 @@ function MyStory() {
   const editingStory = state.stories.find((s) => s.id === editingId);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const removingStory = state.stories.find((s) => s.id === removingId);
+  const [finishing, setFinishing] = useState<{ storyId: string; chapterId: string } | null>(null);
+  const finishingStory = state.stories.find((s) => s.id === finishing?.storyId);
   const active = state.stories.filter((s) => !s.completedOn);
   const done = state.stories.filter((s) => s.completedOn);
   return (
@@ -488,13 +490,12 @@ function MyStory() {
                 key={c.id}
                 // Tick the next chapter to finish it; tap a finished one to unmark it.
                 disabled={!c.doneOn && c !== next}
-                onPress={() =>
-                  dispatch(
-                    c.doneOn
-                      ? { type: 'uncompleteChapter', storyId: s.id, chapterId: c.id }
-                      : { type: 'completeChapter', date: today, storyId: s.id, chapterId: c.id },
-                  )
-                }
+                onPress={() => {
+                  if (c.doneOn) dispatch({ type: 'uncompleteChapter', storyId: s.id, chapterId: c.id });
+                  // The last chapter finishes the story for good, so it asks first.
+                  else if (finished === s.chapters.length - 1) setFinishing({ storyId: s.id, chapterId: c.id });
+                  else dispatch({ type: 'completeChapter', date: today, storyId: s.id, chapterId: c.id });
+                }}
                 accessibilityRole="checkbox"
                 accessibilityState={{ checked: !!c.doneOn, disabled: !c.doneOn && c !== next }}
                 style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 4 }}>
@@ -527,6 +528,18 @@ function MyStory() {
         onConfirm={() => {
           if (removingId) dispatch({ type: 'removeStory', storyId: removingId });
           setRemovingId(null);
+        }}
+      />
+      <ConfirmModal
+        visible={!!finishingStory}
+        title="Storyline complete?"
+        message={`That's every chapter. Is "${(finishingStory?.title ?? '').toUpperCase()}" complete?`}
+        confirmLabel="Done"
+        confirmColor={HUD.pink}
+        onCancel={() => setFinishing(null)}
+        onConfirm={() => {
+          if (finishing) dispatch({ type: 'completeChapter', date: today, ...finishing });
+          setFinishing(null);
         }}
       />
       {editingStory ? <EditStoryModal story={editingStory} onClose={() => setEditingId(null)} /> : null}
