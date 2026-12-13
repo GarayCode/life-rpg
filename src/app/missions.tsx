@@ -13,7 +13,7 @@ import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
 import { TAP_TARGET, TYPE } from '@/hud/type';
 import { formatTime, timeOnDate } from '@/integrations/google-calendar';
-import { deleteCalendarMission, syncCalendar, updateCalendarMission, useCalendar } from '@/integrations/use-calendar';
+import { syncCalendar, updateCalendarMission, useCalendar } from '@/integrations/use-calendar';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
@@ -34,7 +34,7 @@ function MissionRow({
   optional?: boolean;
   removable?: boolean;
   editable?: boolean;
-  /** Imported from Google Calendar: Edit and Delete write back to the calendar. */
+  /** Imported from Google Calendar: Edit writes back to the calendar. */
   calendar?: boolean;
 }) {
   const { state, today, dispatch } = useGame();
@@ -42,9 +42,6 @@ function MissionRow({
   const [confirming, setConfirming] = useState(false);
   const [confirmingDone, setConfirmingDone] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
-  const [busy, setBusy] = useState(false);
   // Finished missions leave the list once confirmed (still saved for XP).
   if (taken?.status === 'completed') return null;
   const complete = () => {
@@ -66,34 +63,7 @@ function MissionRow({
           <View style={{ flexDirection: 'row', gap: 18 }}>
             {editable || calendar ? <TextAction label="Edit" a11y={`Edit ${m.title}`} onPress={() => setEditing(true)} /> : null}
             {removable ? <TextAction label="Remove" a11y={`Remove ${m.title}`} onPress={() => setConfirming(true)} /> : null}
-            {calendar ? <TextAction label="Delete" a11y={`Delete ${m.title} from Google Calendar`} onPress={() => setDeleting(true)} /> : null}
           </View>
-        ) : null}
-        {deleteError ? (
-          <T variant="caption" color={HUD.heat}>
-            {deleteError}
-          </T>
-        ) : null}
-        {calendar ? (
-          <ConfirmModal
-            visible={deleting}
-            title="Delete from calendar?"
-            message={busy ? 'Deleting…' : `Delete "${m.title.toUpperCase()}" from your Google Calendar? This can't be undone here.`}
-            confirmLabel="Delete"
-            onCancel={() => setDeleting(false)}
-            onConfirm={async () => {
-              if (busy) return;
-              setBusy(true);
-              setDeleteError(null);
-              try {
-                await deleteCalendarMission(dispatch, m.id);
-              } catch (e) {
-                setDeleteError(e instanceof Error ? e.message : String(e));
-              }
-              setBusy(false);
-              setDeleting(false);
-            }}
-          />
         ) : null}
         {calendar && editing ? <EditCalendarModal m={m} onClose={() => setEditing(false)} /> : null}
         {removable ? (
@@ -108,7 +78,13 @@ function MissionRow({
             }}
           />
         ) : null}
-        {editable && editing ? <EditHustleModal m={m} onClose={() => setEditing(false)} /> : null}
+        {editable && editing ? (
+          m.id.startsWith('custom:') ? (
+            <EditCustomModal m={m} onClose={() => setEditing(false)} />
+          ) : (
+            <EditHustleModal m={m} optional={optional} onClose={() => setEditing(false)} />
+          )
+        ) : null}
       </View>
       <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => setConfirmingDone(true)} />
       <ConfirmModal
@@ -256,8 +232,31 @@ function EditCalendarModal({ m, onClose }: { m: MissionTemplate; onClose: () => 
   );
 }
 
+/** Edit one of your own missions added with + Add Mission: name, stat, XP and place. */
+function EditCustomModal({ m, onClose }: { m: MissionTemplate; onClose: () => void }) {
+  const { today, dispatch } = useGame();
+  const [title, setTitle] = useState(m.title);
+  const [stat, setStat] = useState<StatKey>(m.stat);
+  const [xp, setXp] = useState(String(m.xp));
+  const [location, setLocation] = useState(m.location ?? '');
+  const xpNum = Number(xp);
+  const valid = title.trim().length > 0 && Number.isFinite(xpNum) && xpNum >= 5 && xpNum <= 200;
+  const save = () => {
+    dispatch({ type: 'editMission', date: today, id: m.id, title, stat, xp: xpNum, location });
+    onClose();
+  };
+  return (
+    <EditModal visible title="Edit mission" onCancel={onClose} onSave={save} saveDisabled={!valid}>
+      <Field label="Name" value={title} onChangeText={setTitle} />
+      <Field label="Address or place (optional, shows on Map)" value={location} onChangeText={setLocation} />
+      <StatPicker value={stat} onChange={setStat} />
+      <Field label="XP (5–200)" value={xp} onChangeText={(v) => setXp(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
+    </EditModal>
+  );
+}
+
 /** Edit a built-in side job / hustle: name, stat and XP. Saved as an override, so Restore brings back the original. */
-function EditHustleModal({ m, onClose }: { m: MissionTemplate; onClose: () => void }) {
+function EditHustleModal({ m, optional, onClose }: { m: MissionTemplate; optional?: boolean; onClose: () => void }) {
   const { state, dispatch } = useGame();
   const [title, setTitle] = useState(m.title);
   const [stat, setStat] = useState<StatKey>(m.stat);
@@ -275,7 +274,7 @@ function EditHustleModal({ m, onClose }: { m: MissionTemplate; onClose: () => vo
   return (
     <EditModal
       visible
-      title="Edit sidejob"
+      title={optional ? 'Edit sidejob' : 'Edit mission'}
       onCancel={onClose}
       onSave={save}
       saveDisabled={!valid}
@@ -283,7 +282,7 @@ function EditHustleModal({ m, onClose }: { m: MissionTemplate; onClose: () => vo
         edited ? (
           <TextAction
             label="Restore original"
-            a11y="Restore the original side job"
+            a11y="Restore the original"
             onPress={() => {
               dispatch({ type: 'editHustle', id: m.id, edit: null });
               onClose();
@@ -437,6 +436,8 @@ function MyStory() {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const editingStory = state.stories.find((s) => s.id === editingId);
+  const [removingId, setRemovingId] = useState<string | null>(null);
+  const removingStory = state.stories.find((s) => s.id === removingId);
   const active = state.stories.filter((s) => !s.completedOn);
   const done = state.stories.filter((s) => s.completedOn);
   return (
@@ -453,7 +454,10 @@ function MyStory() {
               <StatIcon stat={s.stat} />
               <View style={{ flex: 1 }}>
                 <Text style={ITEM_TITLE}>{s.title.toUpperCase()}</Text>
-                <TextAction label="Edit" a11y={`Edit ${s.title}`} onPress={() => setEditingId(s.id)} />
+                <View style={{ flexDirection: 'row', gap: 18 }}>
+                  <TextAction label="Edit" a11y={`Edit ${s.title}`} onPress={() => setEditingId(s.id)} />
+                  <TextAction label="Remove" a11y={`Remove ${s.title}`} onPress={() => setRemovingId(s.id)} />
+                </View>
               </View>
               <T muted variant="caption">
                 {finished}/{s.chapters.length}
@@ -483,6 +487,16 @@ function MyStory() {
           ★ {s.title} · finished {s.completedOn}
         </T>
       ))}
+      <ConfirmModal
+        visible={!!removingStory}
+        title="Remove?"
+        message={`Are you sure you want to remove "${removingStory?.title ?? ''}"? XP you already earned from it stays.`}
+        onCancel={() => setRemovingId(null)}
+        onConfirm={() => {
+          if (removingId) dispatch({ type: 'removeStory', storyId: removingId });
+          setRemovingId(null);
+        }}
+      />
       {editingStory ? <EditStoryModal story={editingStory} onClose={() => setEditingId(null)} /> : null}
       {adding ? (
         <NewStoryForm onDone={() => setAdding(false)} />
@@ -525,10 +539,10 @@ export default function MissionsScreen() {
         {board
           .filter((m) => !state.dismissed.includes(`${m.id}@${today}`))
           .map((m) => (
-            <MissionRow key={m.id} m={m} removable />
+            <MissionRow key={m.id} m={m} removable editable />
           ))}
         {custom.map((m) => (
-          <MissionRow key={m.id} m={m} removable />
+          <MissionRow key={m.id} m={m} removable editable />
         ))}
         <AddHustle />
       </Panel>

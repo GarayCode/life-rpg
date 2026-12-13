@@ -50,12 +50,12 @@ function GoogleCalendarPanel() {
         </T>
       ) : cal.connected ? (
         <>
-          <T>Connected. Today's appointments import into Missions automatically, and you can edit or delete them there.</T>
+          <T>Connected. Today's appointments import into Missions automatically, and you can edit them there.</T>
           <Button label="Disconnect" color={HUD.muted} onPress={disconnectCalendar} />
         </>
       ) : (
         <>
-          <T muted variant="label">GTA IRL reads today's events. It only changes your calendar when you tap Edit or Delete on an appointment in Missions.</T>
+          <T muted variant="label">GTA IRL reads today's events. It only changes your calendar when you save an Edit on an appointment in Missions.</T>
           <Button label={cal.syncing ? 'Connecting…' : 'Connect Google Calendar'} onPress={() => syncCalendar(dispatch, true)} />
         </>
       )}

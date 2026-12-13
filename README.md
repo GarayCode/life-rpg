@@ -31,7 +31,7 @@ Without keys the app runs fully on-device.
 
 ## Google Calendar import (web)
 
-Today's appointments show up in Today's Missions as optional missions. Edit (title, time, place) and Delete on an appointment write back to Google Calendar; nothing else is ever changed there.
+Today's appointments show up in Today's Missions as optional missions. Edit (title, time, place) on an appointment writes back to Google Calendar; nothing else is ever changed there. Remove only hides it in the app.
 
 1. In Google Cloud, create a project, enable the Google Calendar API, set the OAuth consent screen to External / Testing and add yourself as a test user.
 2. Create an OAuth client ID of type Web application with authorised JavaScript origin `http://localhost:8081`.

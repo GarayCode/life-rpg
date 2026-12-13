@@ -55,3 +55,16 @@ describe('editStory', () => {
     expect(reducer(s, { type: 'editStory', storyId: id, title: 'T', stat: 'money', chapters: [{ id: '1', title: 'A' }] })).toBe(s);
   });
 });
+
+describe('editMission', () => {
+  it('edits your own active mission for today', () => {
+    let s = reducer(INITIAL_STATE, {
+      type: 'acceptMission',
+      date: D,
+      mission: { id: 'custom:x', stat: 'health', tier: 'hustle', title: 'Meal prep', xp: 40, location: 'Home' },
+    });
+    s = reducer(s, { type: 'editMission', date: D, id: 'custom:x', title: ' Batch cook ', stat: 'money', xp: 60, location: '' });
+    expect(s.missions[0]).toMatchObject({ title: 'Batch cook', stat: 'money', xp: 60, status: 'active' });
+    expect(s.missions[0].location).toBeUndefined();
+  });
+});
