@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 
 import type { PlacedItem } from './city-map.types';
 import type { LatLng } from './geocode';
-import { driveMatrix, routeLine } from './osrm';
+import { driveMatrix, routeLine } from './routes';
 import { planDay, type Plan } from './route-plan';
 
 export type RouteState = { plan: Plan | null; line: [number, number][]; loading: boolean; error: string | null };
