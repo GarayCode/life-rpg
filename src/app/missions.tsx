@@ -2,13 +2,15 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { computeStats } from '@/data/stats';
+import { withEdits, type HustleEdit } from '@/data/state';
 import { useGame } from '@/data/store';
-import { dailyBoard, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate } from '@/game/missions';
+import { dailyBoard, HUSTLES, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate, type Story } from '@/game/missions';
 import { HEADER_FONT, HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { ConfirmModal } from '@/hud/confirm-modal';
+import { EditModal } from '@/hud/edit-modal';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
-import { TYPE } from '@/hud/type';
+import { TAP_TARGET, TYPE } from '@/hud/type';
 import { formatTime } from '@/integrations/google-calendar';
 import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
 
@@ -20,11 +22,12 @@ const ACTION_WIDTH = 76;
 /** Mission and story titles: caps in the header font. */
 const ITEM_TITLE = { color: HUD.text, fontFamily: HEADER_FONT, fontSize: 18, lineHeight: 24, letterSpacing: 0.5 } as const;
 
-function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?: boolean; removable?: boolean }) {
+function MissionRow({ m, optional, removable, editable }: { m: MissionTemplate; optional?: boolean; removable?: boolean; editable?: boolean }) {
   const { state, today, dispatch } = useGame();
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
   const [confirming, setConfirming] = useState(false);
   const [confirmingDone, setConfirmingDone] = useState(false);
+  const [editing, setEditing] = useState(false);
   // Finished missions leave the list once confirmed (still saved for XP).
   if (taken?.status === 'completed') return null;
   const complete = () => {
@@ -42,25 +45,25 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
           {STAT_LABELS[m.stat]} · {m.xp} XP
           {m.location ? ` · ${m.location}` : ''}
         </T>
-        {removable ? (
-          <>
-            <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${m.title}`} onPress={() => setConfirming(true)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingTop: 2 }}>
-              <T muted variant="caption">
-                Remove
-              </T>
-            </Pressable>
-            <ConfirmModal
-              visible={confirming}
-              title="Remove?"
-              message={`Are you sure you want to remove "${m.title}"?`}
-              onCancel={() => setConfirming(false)}
-              onConfirm={() => {
-                setConfirming(false);
-                dispatch({ type: 'dismissHustle', date: today, id: m.id });
-              }}
-            />
-          </>
+        {removable || editable ? (
+          <View style={{ flexDirection: 'row', gap: 18 }}>
+            {editable ? <TextAction label="Edit" a11y={`Edit ${m.title}`} onPress={() => setEditing(true)} /> : null}
+            {removable ? <TextAction label="Remove" a11y={`Remove ${m.title}`} onPress={() => setConfirming(true)} /> : null}
+          </View>
         ) : null}
+        {removable ? (
+          <ConfirmModal
+            visible={confirming}
+            title="Remove?"
+            message={`Are you sure you want to remove "${m.title}"?`}
+            onCancel={() => setConfirming(false)}
+            onConfirm={() => {
+              setConfirming(false);
+              dispatch({ type: 'dismissHustle', date: today, id: m.id });
+            }}
+          />
+        ) : null}
+        {editable && editing ? <EditHustleModal m={m} onClose={() => setEditing(false)} /> : null}
       </View>
       <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => setConfirmingDone(true)} />
       <ConfirmModal
@@ -118,6 +121,120 @@ function CalendarHustles() {
         <MissionRow key={m.id} m={m} removable />
       ))}
     </View>
+  );
+}
+
+/** Small dimmed text button under a row (Edit, Remove). */
+function TextAction({ label, a11y, onPress }: { label: string; a11y: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={8} style={{ alignSelf: 'flex-start', paddingTop: 2 }}>
+      <T muted variant="caption">
+        {label}
+      </T>
+    </Pressable>
+  );
+}
+
+function StatPicker({ value, onChange }: { value: StatKey; onChange: (k: StatKey) => void }) {
+  return (
+    <View style={styles.row}>
+      {STAT_KEYS.map((k) => (
+        <Button key={k} small label={STAT_LABELS[k]} color={value === k ? HUD[k] : HUD.muted} onPress={() => onChange(k)} />
+      ))}
+    </View>
+  );
+}
+
+/** Edit a built-in side job / hustle: name, stat and XP. Saved as an override, so Restore brings back the original. */
+function EditHustleModal({ m, onClose }: { m: MissionTemplate; onClose: () => void }) {
+  const { state, dispatch } = useGame();
+  const [title, setTitle] = useState(m.title);
+  const [stat, setStat] = useState<StatKey>(m.stat);
+  const [xp, setXp] = useState(String(m.xp));
+  const original = HUSTLES.find((h) => h.id === m.id);
+  const edited = !!state.hustleEdits[m.id];
+  const xpNum = Number(xp);
+  const valid = title.trim().length > 0 && Number.isFinite(xpNum) && xpNum >= 5 && xpNum <= 200;
+  const save = () => {
+    const edit: HustleEdit = { title: title.trim(), stat, xp: xpNum };
+    const same = original && edit.title === original.title && edit.stat === original.stat && edit.xp === original.xp;
+    dispatch({ type: 'editHustle', id: m.id, edit: same ? null : edit });
+    onClose();
+  };
+  return (
+    <EditModal
+      visible
+      title="Edit sidejob"
+      onCancel={onClose}
+      onSave={save}
+      saveDisabled={!valid}
+      footer={
+        edited ? (
+          <TextAction
+            label="Restore original"
+            a11y="Restore the original side job"
+            onPress={() => {
+              dispatch({ type: 'editHustle', id: m.id, edit: null });
+              onClose();
+            }}
+          />
+        ) : null
+      }>
+      <Field label="Name" value={title} onChangeText={setTitle} />
+      <StatPicker value={stat} onChange={setStat} />
+      <Field label="XP (5–200)" value={xp} onChangeText={(v) => setXp(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
+    </EditModal>
+  );
+}
+
+/** Edit a story: goal, stat and chapters. Finished chapters can be renamed but not removed. */
+function EditStoryModal({ story, onClose }: { story: Story; onClose: () => void }) {
+  const { dispatch } = useGame();
+  const [title, setTitle] = useState(story.title);
+  const [stat, setStat] = useState<StatKey>(story.stat);
+  const [chapters, setChapters] = useState<{ id?: string; title: string; done?: boolean }[]>(
+    story.chapters.map((c) => ({ id: c.id, title: c.title, done: !!c.doneOn })),
+  );
+  const openLeft = chapters.some((c) => !c.done && c.title.trim());
+  const valid = title.trim().length > 0 && openLeft;
+  const save = () => {
+    dispatch({ type: 'editStory', storyId: story.id, title, stat, chapters: chapters.map(({ id, title: t }) => ({ id, title: t })) });
+    onClose();
+  };
+  return (
+    <EditModal visible title="Edit mission" onCancel={onClose} onSave={save} saveDisabled={!valid}>
+      <Field label="Goal" value={title} onChangeText={setTitle} />
+      <StatPicker value={stat} onChange={setStat} />
+      {chapters.map((c, i) => (
+        <View key={c.id ?? `new-${i}`} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+          <View style={{ flex: 1 }}>
+            <Field
+              label={`Chapter ${i + 1}${c.done ? ' · done' : ''}`}
+              value={c.title}
+              onChangeText={(v) => setChapters((cs) => cs.map((x, j) => (j === i ? { ...x, title: v } : x)))}
+            />
+          </View>
+          {!c.done ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Delete chapter ${i + 1}`}
+              onPress={() => setChapters((cs) => cs.filter((_, j) => j !== i))}
+              hitSlop={8}
+              style={{ minHeight: TAP_TARGET, justifyContent: 'center', paddingHorizontal: 4 }}>
+              <T muted variant="label">
+                ✕
+              </T>
+            </Pressable>
+          ) : null}
+        </View>
+      ))}
+      <Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, { title: '' }])} />
+      {!openLeft ? (
+        <T muted variant="caption">
+          Keep at least one unfinished chapter.
+        </T>
+      ) : null}
+    </EditModal>
   );
 }
 
@@ -207,6 +324,8 @@ function AddHustle() {
 function MyStory() {
   const { state, today, dispatch } = useGame();
   const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const editingStory = state.stories.find((s) => s.id === editingId);
   const active = state.stories.filter((s) => !s.completedOn);
   const done = state.stories.filter((s) => s.completedOn);
   return (
@@ -223,6 +342,7 @@ function MyStory() {
               <StatIcon stat={s.stat} />
               <View style={{ flex: 1 }}>
                 <Text style={ITEM_TITLE}>{s.title.toUpperCase()}</Text>
+                <TextAction label="Edit" a11y={`Edit ${s.title}`} onPress={() => setEditingId(s.id)} />
               </View>
               <T muted variant="caption">
                 {finished}/{s.chapters.length}
@@ -252,6 +372,7 @@ function MyStory() {
           ★ {s.title} · finished {s.completedOn}
         </T>
       ))}
+      {editingStory ? <EditStoryModal story={editingStory} onClose={() => setEditingId(null)} /> : null}
       {adding ? (
         <NewStoryForm onDone={() => setAdding(false)} />
       ) : (
@@ -271,8 +392,8 @@ export default function MissionsScreen() {
     skills: stats.skills.score,
     reputation: stats.reputation.score,
   };
-  const board = dailyBoard(today, scores);
-  const optional = optionalBoard(today, scores);
+  const board = dailyBoard(today, scores).map((m) => withEdits(m, state.hustleEdits));
+  const optional = optionalBoard(today, scores).map((m) => withEdits(m, state.hustleEdits));
   const custom = state.missions.filter((m) => m.id.startsWith('custom:') && m.acceptedOn === today);
   const todayLabel = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', {
     weekday: 'long',
@@ -306,7 +427,7 @@ export default function MissionsScreen() {
       <Panel title="Side jobs">
         <T muted variant="label">Side jobs for extra XP. Increase your skills and reputation.</T>
         {optional.map((m) => (
-          <MissionRow key={m.id} m={m} optional />
+          <MissionRow key={m.id} m={m} optional editable />
         ))}
       </Panel>
     </Screen>

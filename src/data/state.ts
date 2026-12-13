@@ -6,6 +6,7 @@ import type { StatKey } from '@/hud/palette';
 import { addDays } from './dates';
 
 export type PracticeLog = { date: string; skillId: string; minutes: number; xp: number };
+export type HustleEdit = { title: string; stat: StatKey; xp: number };
 export type ReputationLog = { date: string; kind: 'crew_time' | 'endorsement' | 'work_win' | 'volunteering'; hours?: number };
 
 /** Everything the player has logged. Local-first; synced to Supabase once signed in. */
@@ -19,6 +20,8 @@ export type GameState = {
   heatEvents: HeatEvent[];
   missions: Mission[];
   stories: Story[];
+  /** Your edits to built-in hustles (name, stat, XP), by hustle id. Applied wherever the hustle shows up. */
+  hustleEdits: Record<string, HustleEdit>;
   /** Hustles the player removed, as `id@date`, so they stay gone (calendar re-syncs included). */
   dismissed: string[];
   /** Addresses the player corrected on the Map tab: original location text → what to look up. */
@@ -41,6 +44,7 @@ export const INITIAL_STATE: GameState = {
   heatEvents: [],
   missions: [],
   stories: [],
+  hustleEdits: {},
   dismissed: [],
   locationFixes: {},
   homeAddress: '',
@@ -65,6 +69,8 @@ export type Action =
   | { type: 'addStory'; date: string; title: string; stat: StatKey; chapters: string[] }
   | { type: 'completeChapter'; date: string; storyId: string; chapterId: string }
   | { type: 'removeStory'; storyId: string }
+  | { type: 'editStory'; storyId: string; title: string; stat: StatKey; chapters: { id?: string; title: string }[] }
+  | { type: 'editHustle'; id: string; edit: HustleEdit | null }
   | { type: 'completeMission'; date: string; id: string }
   | { type: 'toggleCash' }
   | { type: 'reset' };
@@ -76,7 +82,7 @@ const missionKey = (m: { id: string; acceptedOn: string }) => `${m.id}@${m.accep
 export function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'hydrate':
-      return { ...INITIAL_STATE, ...action.state, statXp: { ...INITIAL_STATE.statXp, ...action.state.statXp } };
+      return { ...INITIAL_STATE, ...action.state, statXp: { ...INITIAL_STATE.statXp, ...action.state.statXp }, hustleEdits: action.state.hustleEdits ?? {} };
     case 'logHealth': {
       const existing = state.healthDays.find((d) => d.date === action.date);
       const merged: HealthDay = { ...existing, ...action.data, date: action.date };
@@ -198,6 +204,33 @@ export function reducer(state: GameState, action: Action): GameState {
         statXp: { ...state.statXp, [story.stat]: (state.statXp[story.stat] ?? 0) + xp },
       };
     }
+    case 'editStory': {
+      const story = state.stories.find((s) => s.id === action.storyId);
+      const title = action.title.trim();
+      if (!story || !title) return state;
+      const byId = new Map(story.chapters.map((c) => [c.id, c]));
+      const kept = action.chapters
+        .map((c) => ({ ...c, title: c.title.trim() }))
+        .filter((c) => c.title || (c.id && byId.get(c.id)?.doneOn));
+      // Finished chapters keep their place and date; only unfinished ones can be dropped.
+      const finished = story.chapters.filter((c) => c.doneOn);
+      if (finished.some((c) => !kept.some((k) => k.id === c.id))) return state;
+      let next = Math.max(0, ...story.chapters.map((c) => Number(c.id) || 0));
+      const chapters = kept.map((c) => {
+        const old = c.id ? byId.get(c.id) : undefined;
+        return old ? { ...old, title: c.title || old.title } : { id: `${++next}`, title: c.title };
+      });
+      // A story must keep something left to do; finishing happens by ticking chapters, not by editing.
+      if (!chapters.some((c) => !c.doneOn)) return state;
+      return { ...state, stories: state.stories.map((s) => (s === story ? { ...s, title, stat: action.stat, chapters } : s)) };
+    }
+    case 'editHustle': {
+      const edits = { ...state.hustleEdits };
+      const title = action.edit?.title.trim();
+      if (action.edit && title) edits[action.id] = { ...action.edit, title, xp: Math.max(5, Math.min(200, Math.round(action.edit.xp) || 0)) };
+      else delete edits[action.id];
+      return { ...state, hustleEdits: edits };
+    }
     case 'removeStory':
       return { ...state, stories: state.stories.filter((s) => s.id !== action.storyId) };
     case 'toggleCash':
@@ -216,4 +249,10 @@ export function expireMissions(state: GameState, today: string): GameState {
       m.status === 'active' && m.dueOn < today ? { ...m, status: m.optional ? 'lapsed' : 'failed' } : m,
     ),
   };
+}
+
+/** A built-in hustle with your edits (name, stat, XP) applied. */
+export function withEdits(m: MissionTemplate, edits: Record<string, HustleEdit>): MissionTemplate {
+  const e = edits[m.id];
+  return e ? { ...m, ...e } : m;
 }
