@@ -73,7 +73,8 @@ async function check(res: Response, what: string) {
   if (!res.ok) throw new Error(`Google Calendar error ${res.status}`);
 }
 
-export type EventPatch = { title: string; start: string; end: string; location: string };
+/** Times are optional: left out, the event keeps its own (so multi-day events aren't reshaped by a title edit). */
+export type EventPatch = { title: string; start?: string; end?: string; location: string };
 
 /** Event body for a PATCH: title, times (ISO, with the device's time zone) and place. */
 export function patchBody(p: EventPatch) {
@@ -81,8 +82,7 @@ export function patchBody(p: EventPatch) {
   return {
     summary: p.title.trim(),
     location: p.location.trim(),
-    start: { dateTime: p.start, timeZone },
-    end: { dateTime: p.end, timeZone },
+    ...(p.start && p.end ? { start: { dateTime: p.start, timeZone }, end: { dateTime: p.end, timeZone } } : {}),
   };
 }
 
