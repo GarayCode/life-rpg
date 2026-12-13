@@ -6,7 +6,8 @@ export type PlacedItem = MapItem & { at: LatLng; stopNo?: number };
 
 export type CityMapProps = {
   items: PlacedItem[];
-  me: LatLng | null;
+  /** `heading` is degrees clockwise from north, when the browser knows it. */
+  me: (LatLng & { heading?: number }) | null;
   home: LatLng | null;
   /** Item to fly to and open. */
   focusId: string | null;

@@ -2,6 +2,8 @@
 
 import { useEffect, useRef, useState } from 'react';
 
+import { Asset } from 'expo-asset';
+
 import { HEADER_FONT, HUD } from '@/hud/palette';
 import { formatTime } from '@/integrations/google-calendar';
 
@@ -10,6 +12,7 @@ import { directionsUrl } from './items';
 import { GOOGLE_MAPS_KEY, loadGoogleMaps } from './google-maps';
 import { CITY, NIGHT_CITY } from './style';
 
+const MY_LOCATION_ICON = Asset.fromModule(require('@/assets/images/my-location.png')).uri;
 const US_CENTER = { lat: 38.5, lng: -96 };
 
 /**
@@ -133,16 +136,18 @@ function homeEl(): HTMLElement {
   return el;
 }
 
-function meEl(): HTMLElement {
-  const el = document.createElement('div');
-  el.setAttribute('aria-label', 'You are here');
+/** Your position: the location badge, turned to your heading when the browser reports one. */
+function meEl(heading?: number): HTMLElement {
+  const el = document.createElement('img');
+  el.src = MY_LOCATION_ICON;
+  el.alt = 'You are here';
+  el.draggable = false;
   Object.assign(el.style, {
-    width: '0',
-    height: '0',
-    borderLeft: '9px solid transparent',
-    borderRight: '9px solid transparent',
-    borderBottom: `18px solid ${HUD.text}`,
+    width: '34px',
+    height: '34px',
     filter: `drop-shadow(0 0 6px ${HUD.text})`,
+    rotate: heading === undefined ? '0deg' : `${heading}deg`,
+    pointerEvents: 'none',
   });
   return el;
 }
@@ -281,7 +286,7 @@ export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
 
     extras.current.forEach((p) => p.setMap(null));
     extras.current = [
-      ...(me ? [makePin(g, meEl(), me, 'overlayMouseTarget')] : []),
+      ...(me ? [makePin(g, meEl(me.heading), me, 'overlayMouseTarget')] : []),
       ...(home ? [makePin(g, homeEl(), home, 'overlayMouseTarget')] : []),
     ];
     extras.current.forEach((p) => p.setMap(m));
