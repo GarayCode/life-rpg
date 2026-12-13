@@ -492,10 +492,16 @@ function MyStory() {
                 accessibilityState={{ checked: !!c.doneOn, disabled: c !== next }}
                 style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 4 }}>
                 <T color={c.doneOn ? HUD[s.stat] : HUD.muted}>{c.doneOn ? '■' : '□'}</T>
-                <T variant="label" muted={!!c.doneOn || c !== next}>
+                <Text
+                  style={{
+                    ...TYPE.label,
+                    flexShrink: 1,
+                    color: c.doneOn ? HUD.muted : HUD.text,
+                    textDecorationLine: c.doneOn ? 'line-through' : 'none',
+                  }}>
                   Ch. {i + 1}: {c.title}
-                  {c === next ? '  · tap when done' : ''}
-                </T>
+                  {c === next ? <Text style={{ color: HUD.muted, textDecorationLine: 'none' }}>  · tap when done</Text> : null}
+                </Text>
               </Pressable>
             ))}
           </View>
