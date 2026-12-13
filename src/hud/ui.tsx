@@ -24,6 +24,7 @@ export function Panel({
   title,
   big,
   leading,
+  subtitle,
   children,
 }: {
   title?: string;
@@ -31,6 +32,8 @@ export function Panel({
   big?: boolean;
   /** Shown left of the title on the same line, e.g. an avatar. */
   leading?: ReactNode;
+  /** Shown right under the title, beside `leading` (e.g. the date). */
+  subtitle?: ReactNode;
   children: ReactNode;
 }) {
   const heading = title ? <Text style={[styles.panelTitle, big ? { fontSize: 27, lineHeight: 34 } : null]}>{title.toUpperCase()}</Text> : null;
@@ -39,7 +42,10 @@ export function Panel({
       {leading ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {leading}
-          {heading}
+          <View style={{ flex: 1 }}>
+            {heading}
+            {subtitle}
+          </View>
         </View>
       ) : (
         heading
