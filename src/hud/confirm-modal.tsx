@@ -9,6 +9,7 @@ export function ConfirmModal({
   title,
   message,
   confirmLabel = 'Remove',
+  confirmColor = HUD.health,
   onConfirm,
   onCancel,
 }: {
@@ -16,6 +17,7 @@ export function ConfirmModal({
   title: string;
   message: string;
   confirmLabel?: string;
+  confirmColor?: string;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
@@ -32,7 +34,7 @@ export function ConfirmModal({
           <T>{message}</T>
           <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
             <Button small label="Cancel" color={HUD.muted} onPress={onCancel} />
-            <Button small filled label={confirmLabel} color={HUD.health} onPress={onConfirm} />
+            <Button small filled label={confirmLabel} color={confirmColor} onPress={onConfirm} />
           </View>
         </Pressable>
       </Pressable>

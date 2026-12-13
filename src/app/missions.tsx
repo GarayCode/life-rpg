@@ -21,6 +21,14 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
   const { state, today, dispatch } = useGame();
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
   const [confirming, setConfirming] = useState(false);
+  const [confirmingDone, setConfirmingDone] = useState(false);
+  // Finished missions leave the list once confirmed (still saved for XP).
+  if (taken?.status === 'completed') return null;
+  const complete = () => {
+    setConfirmingDone(false);
+    if (!taken) dispatch({ type: 'acceptMission', date: today, mission: m, optional });
+    dispatch({ type: 'completeMission', date: today, id: m.id });
+  };
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
       <StatIcon stat={m.stat} />
@@ -31,7 +39,7 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
           {STAT_LABELS[m.stat]} · {m.xp} XP
           {m.location ? ` · ${m.location}` : ''}
         </T>
-        {removable && taken?.status !== 'completed' ? (
+        {removable ? (
           <>
             <Pressable accessibilityRole="button" accessibilityLabel={`Remove ${m.title}`} onPress={() => setConfirming(true)} hitSlop={8} style={{ alignSelf: 'flex-start', paddingTop: 2 }}>
               <T muted variant="caption">
@@ -51,21 +59,16 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
           </>
         ) : null}
       </View>
-      {!taken ? (
-        <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => {
-            // One tap: accept and complete together.
-            dispatch({ type: 'acceptMission', date: today, mission: m, optional });
-            dispatch({ type: 'completeMission', date: today, id: m.id });
-          }} />
-      ) : taken.status === 'active' ? (
-        <Button small width={ACTION_WIDTH} color={HUD.action} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
-      ) : (
-        <View style={{ width: ACTION_WIDTH, alignItems: 'center' }}>
-          <T color={HUD.success} bold variant="label">
-            Complete
-          </T>
-        </View>
-      )}
+      <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => setConfirmingDone(true)} />
+      <ConfirmModal
+        visible={confirmingDone}
+        title="Mission complete?"
+        message={`Did you finish "${m.title}"? You'll earn ${m.xp} XP.`}
+        confirmLabel="Done"
+        confirmColor={HUD.pink}
+        onCancel={() => setConfirmingDone(false)}
+        onConfirm={complete}
+      />
     </View>
   );
 }
@@ -257,7 +260,7 @@ function MyStory() {
 
 export default function MissionsScreen() {
   const { state, today } = useGame();
-  // Pick today's board from scores without today's missions, so finishing one doesn't reshuffle the list.
+  // Pick today's board from scores before today's completions, so finishing a mission doesn't reshuffle the list.
   const stats = computeStats({ ...state, missions: state.missions.filter((m) => m.acceptedOn !== today) }, today);
   const scores = {
     health: stats.health.score,
