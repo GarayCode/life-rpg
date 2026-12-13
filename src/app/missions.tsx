@@ -20,6 +20,22 @@ const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 /** Done buttons share one width so the column lines up. */
 const ACTION_WIDTH = 76;
 
+/** Entry card under Today's Missions and My Story: dark box, thin pink top edge, lifted with a soft shadow. */
+const ENTRY_CARD = {
+  backgroundColor: HUD.bg,
+  borderColor: HUD.panelEdge,
+  borderWidth: 1,
+  borderTopColor: HUD.pink,
+  borderTopWidth: 3,
+  borderRadius: 4,
+  padding: 12,
+  shadowColor: '#000',
+  shadowOpacity: 0.55,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 6,
+} as const;
+
 /** Mission and story titles: caps in the header font. */
 const ITEM_TITLE = { color: HUD.text, fontFamily: HEADER_FONT, fontSize: 18, lineHeight: 24, letterSpacing: 0.5 } as const;
 
@@ -29,6 +45,7 @@ function MissionRow({
   removable,
   editable,
   calendar,
+  card,
 }: {
   m: MissionTemplate;
   optional?: boolean;
@@ -36,6 +53,8 @@ function MissionRow({
   editable?: boolean;
   /** Imported from Google Calendar: Edit writes back to the calendar. */
   calendar?: boolean;
+  /** Show as a floating card (Today's Missions). */
+  card?: boolean;
 }) {
   const { state, today, dispatch } = useGame();
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
@@ -50,7 +69,7 @@ function MissionRow({
     dispatch({ type: 'completeMission', date: today, id: m.id });
   };
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }, card ? ENTRY_CARD : null]}>
       <StatIcon stat={m.stat} />
       <View style={{ flex: 1 }}>
         <Text style={ITEM_TITLE}>{m.title.toUpperCase()}</Text>
@@ -108,7 +127,7 @@ function CalendarHustles() {
     .sort((a, b) => (a.startsAt ?? '').localeCompare(b.startsAt ?? ''));
   if (!cal.supported) return null;
   return (
-    <View style={{ gap: 4 }}>
+    <View style={{ gap: 12 }}>
       <View style={{ gap: 4, marginBottom: 22 }}>
       {!cal.configured ? (
         <T muted variant="caption">Add your Google client ID to import today's appointments (see Account).</T>
@@ -139,7 +158,7 @@ function CalendarHustles() {
       ) : null}
       </View>
       {appointments.map((m) => (
-        <MissionRow key={m.id} m={m} removable calendar />
+        <MissionRow key={m.id} m={m} removable calendar card />
       ))}
     </View>
   );
@@ -449,7 +468,7 @@ function MyStory() {
         const finished = s.chapters.filter((c) => c.doneOn).length;
         const next = s.chapters.find((c) => !c.doneOn);
         return (
-          <View key={s.id} style={{ gap: 6, paddingVertical: 6 }}>
+          <View key={s.id} style={[{ gap: 6 }, ENTRY_CARD]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <StatIcon stat={s.stat} />
               <View style={{ flex: 1 }}>
@@ -539,10 +558,10 @@ export default function MissionsScreen() {
         {board
           .filter((m) => !state.dismissed.includes(`${m.id}@${today}`))
           .map((m) => (
-            <MissionRow key={m.id} m={m} removable editable />
+            <MissionRow key={m.id} m={m} removable editable card />
           ))}
         {custom.map((m) => (
-          <MissionRow key={m.id} m={m} removable editable />
+          <MissionRow key={m.id} m={m} removable editable card />
         ))}
         <AddHustle />
       </Panel>
