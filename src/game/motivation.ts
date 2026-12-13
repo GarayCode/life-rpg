@@ -44,6 +44,20 @@ export const MOTIVATIONS: Motivation[] = [
   { lead: 'Respect is earned daily.', push: 'Go earn it.' },
 ];
 
+/**
+ * 'refresh': a random line each time the app loads (current setting).
+ * 'daily': one line per day, the same all day. Flip this to switch back.
+ */
+export const MOTIVATION_MODE: 'refresh' | 'daily' = 'refresh';
+
+/** Picked once per page load, so re-renders keep the same line. */
+const PAGE_PICK = Math.floor(Math.random() * MOTIVATIONS.length);
+
+/** Today's line under the current MOTIVATION_MODE. */
+export function currentMotivation(date: string): Motivation {
+  return MOTIVATION_MODE === 'daily' ? motivationFor(date) : MOTIVATIONS[PAGE_PICK];
+}
+
 /** Same line all day, a different one tomorrow; walks the whole list before repeating. */
 export function motivationFor(date: string): Motivation {
   const [y, m, d] = date.split('-').map(Number);
