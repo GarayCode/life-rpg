@@ -68,6 +68,7 @@ export type Action =
   | { type: 'importCalendar'; date: string; hustles: MissionTemplate[] }
   | { type: 'addStory'; date: string; title: string; stat: StatKey; chapters: string[] }
   | { type: 'completeChapter'; date: string; storyId: string; chapterId: string }
+  | { type: 'uncompleteChapter'; storyId: string; chapterId: string }
   | { type: 'removeStory'; storyId: string }
   | { type: 'editStory'; storyId: string; title: string; stat: StatKey; chapters: { id?: string; title: string }[] }
   | { type: 'editHustle'; id: string; edit: HustleEdit | null }
@@ -194,15 +195,30 @@ export function reducer(state: GameState, action: Action): GameState {
       const chapter = story?.chapters.find((c) => c.id === action.chapterId);
       if (!story || !chapter || chapter.doneOn) return state;
       const mult = xpMultiplier(computeHeat(state.heatEvents, action.date));
-      const chapters = story.chapters.map((c) => (c === chapter ? { ...c, doneOn: action.date } : c));
-      const finished = chapters.every((c) => c.doneOn);
+      const finished = story.chapters.every((c) => c === chapter || c.doneOn);
       const xp = Math.round((STORY_CHAPTER_XP + (finished ? STORY_COMPLETE_BONUS_XP : 0)) * mult);
+      const chapters = story.chapters.map((c) => (c === chapter ? { ...c, doneOn: action.date, xp, stat: story.stat } : c));
       const updated: Story = { ...story, chapters, ...(finished ? { completedOn: action.date } : {}) };
       return {
         ...state,
         stories: state.stories.map((s) => (s === story ? updated : s)),
         totalXp: state.totalXp + xp,
         statXp: { ...state.statXp, [story.stat]: (state.statXp[story.stat] ?? 0) + xp },
+      };
+    }
+    case 'uncompleteChapter': {
+      // Unmarking takes back exactly what the chapter paid, so ticking on and off can't farm XP.
+      const story = state.stories.find((s) => s.id === action.storyId);
+      const chapter = story?.chapters.find((c) => c.id === action.chapterId);
+      if (!story || !chapter?.doneOn || story.completedOn) return state;
+      const xp = chapter.xp ?? STORY_CHAPTER_XP;
+      const stat = chapter.stat ?? story.stat;
+      const { doneOn: _d, xp: _x, stat: _s, ...open } = chapter;
+      return {
+        ...state,
+        stories: state.stories.map((s) => (s === story ? { ...s, chapters: s.chapters.map((c) => (c === chapter ? open : c)) } : s)),
+        totalXp: Math.max(0, state.totalXp - xp),
+        statXp: { ...state.statXp, [stat]: Math.max(0, (state.statXp[stat] ?? 0) - xp) },
       };
     }
     case 'editStory': {

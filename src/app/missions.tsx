@@ -486,10 +486,17 @@ function MyStory() {
             {s.chapters.map((c, i) => (
               <Pressable
                 key={c.id}
-                disabled={!!c.doneOn || c !== next}
-                onPress={() => dispatch({ type: 'completeChapter', date: today, storyId: s.id, chapterId: c.id })}
+                // Tick the next chapter to finish it; tap a finished one to unmark it.
+                disabled={!c.doneOn && c !== next}
+                onPress={() =>
+                  dispatch(
+                    c.doneOn
+                      ? { type: 'uncompleteChapter', storyId: s.id, chapterId: c.id }
+                      : { type: 'completeChapter', date: today, storyId: s.id, chapterId: c.id },
+                  )
+                }
                 accessibilityRole="checkbox"
-                accessibilityState={{ checked: !!c.doneOn, disabled: c !== next }}
+                accessibilityState={{ checked: !!c.doneOn, disabled: !c.doneOn && c !== next }}
                 style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 4 }}>
                 <T color={c.doneOn ? HUD[s.stat] : HUD.muted}>{c.doneOn ? '■' : '□'}</T>
                 <Text
