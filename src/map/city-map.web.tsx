@@ -1,6 +1,5 @@
-import 'maplibre-gl/dist/maplibre-gl.css';
+/// <reference types="google.maps" />
 
-import maplibregl from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
 
 import { HEADER_FONT, HUD } from '@/hud/palette';
@@ -8,9 +7,10 @@ import { formatTime } from '@/integrations/google-calendar';
 
 import type { CityMapProps, PlacedItem } from './city-map.types';
 import { directionsUrl } from './items';
-import { BASE_STYLE_URL, CITY, nightCity } from './style';
+import { GOOGLE_MAPS_KEY, loadGoogleMaps } from './google-maps';
+import { CITY, NIGHT_CITY } from './style';
 
-const US_CENTER: [number, number] = [-96, 38.5];
+const US_CENTER = { lat: 38.5, lng: -96 };
 
 /**
  * Marker built with DOM APIs only (no HTML strings), so event titles can't inject markup.
@@ -147,106 +147,177 @@ function meEl(): HTMLElement {
   return el;
 }
 
-const EMPTY_LINE = { type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: [] as [number, number][] } };
+/** An HTML element pinned to a map point, so markers and popups keep the HUD look on Google Maps. */
+type Pin = google.maps.OverlayView & { el: HTMLElement; at: google.maps.LatLngLiteral };
+
+function makePin(g: typeof google.maps, el: HTMLElement, at: google.maps.LatLngLiteral, layer: 'overlayMouseTarget' | 'floatPane'): Pin {
+  class HtmlPin extends g.OverlayView {
+    el = el;
+    at = at;
+    onAdd() {
+      this.el.style.position = 'absolute';
+      this.getPanes()?.[layer].appendChild(this.el);
+    }
+    draw() {
+      const p = this.getProjection()?.fromLatLngToDivPixel(this.at);
+      if (!p) return;
+      // Centre the element on the point.
+      this.el.style.left = `${p.x}px`;
+      this.el.style.top = `${p.y}px`;
+      this.el.style.transform = layer === 'floatPane' ? 'translate(-50%, calc(-100% - 16px))' : 'translate(-50%, -50%)';
+    }
+    onRemove() {
+      this.el.remove();
+    }
+  }
+  return new HtmlPin();
+}
+
+function popupBox(item: PlacedItem): HTMLElement {
+  const box = document.createElement('div');
+  Object.assign(box.style, {
+    background: HUD.panel,
+    border: `1px solid ${HUD.panelEdge}`,
+    borderRadius: '10px',
+    padding: '12px',
+    boxShadow: '0 6px 24px rgba(0,0,0,0.5)',
+    cursor: 'auto',
+  });
+  box.append(popupEl(item));
+  // Clicks inside the popup (e.g. Directions) shouldn't reach the map and close it.
+  box.addEventListener('click', (e) => e.stopPropagation());
+  return box;
+}
 
 export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
   const box = useRef<HTMLDivElement>(null);
-  const map = useRef<maplibregl.Map | null>(null);
-  const markers = useRef<Map<string, maplibregl.Marker>>(new Map());
-  const meMarker = useRef<maplibregl.Marker | null>(null);
-  const homeMarker = useRef<maplibregl.Marker | null>(null);
+  const gRef = useRef<typeof google.maps | null>(null);
+  const map = useRef<google.maps.Map | null>(null);
+  const markers = useRef<Map<string, Pin>>(new Map());
+  const extras = useRef<Pin[]>([]);
+  const popup = useRef<{ id: string; pin: Pin } | null>(null);
+  const route = useRef<google.maps.Polyline[]>([]);
+  const itemsById = useRef<Map<string, PlacedItem>>(new Map());
   const [ready, setReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(GOOGLE_MAPS_KEY ? null : 'no Google Maps API key set');
+
+  const closePopup = () => {
+    popup.current?.pin.setMap(null);
+    popup.current = null;
+  };
+  const openPopup = (id: string) => {
+    const g = gRef.current;
+    const item = itemsById.current.get(id);
+    if (!g || !map.current || !item) return;
+    closePopup();
+    const pin = makePin(g, popupBox(item), { lat: item.at.lat, lng: item.at.lng }, 'floatPane');
+    pin.setMap(map.current);
+    popup.current = { id, pin };
+  };
 
   useEffect(() => {
+    if (!GOOGLE_MAPS_KEY) return;
     let cancelled = false;
-    fetch(BASE_STYLE_URL)
-      .then((r) => {
-        if (!r.ok) throw new Error(`Map style ${r.status}`);
-        return r.json();
-      })
-      .then((style) => {
+    // Google calls this when it rejects the key (API not enabled, billing off, or this site not allowed).
+    (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () =>
+      !cancelled && setError('Google rejected the API key. Check that the Maps JavaScript API and billing are on, and that this site is allowed');
+    loadGoogleMaps(GOOGLE_MAPS_KEY)
+      .then((g) => {
         if (cancelled || !box.current) return;
-        const m = new maplibregl.Map({
-          container: box.current,
-          style: nightCity(style) as unknown as maplibregl.StyleSpecification,
+        gRef.current = g;
+        const m = new g.Map(box.current, {
           center: US_CENTER,
           zoom: 3,
-          attributionControl: { compact: true },
+          styles: NIGHT_CITY,
+          backgroundColor: CITY.land,
+          disableDefaultUI: true,
+          zoomControl: true,
+          clickableIcons: false,
+          gestureHandling: 'greedy',
         });
-        m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-        m.on('load', () => {
-          // Route drawn under the pins: a soft glow plus a bright core line.
-          m.addSource('route', { type: 'geojson', data: EMPTY_LINE });
-          m.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': HUD.pink, 'line-width': 12, 'line-opacity': 0.25, 'line-blur': 6 } });
-          m.addLayer({ id: 'route-core', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': HUD.pink, 'line-width': 3.5 } });
-          setReady(true);
-        });
+        m.addListener('click', closePopup);
+        // Route drawn under the pins: a soft glow plus a bright core line.
+        route.current = [
+          new g.Polyline({ map: m, strokeColor: HUD.pink, strokeOpacity: 0.25, strokeWeight: 12, clickable: false }),
+          new g.Polyline({ map: m, strokeColor: HUD.pink, strokeOpacity: 1, strokeWeight: 3.5, clickable: false }),
+        ];
         map.current = m;
+        setReady(true);
       })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    const pins = markers.current;
     return () => {
       cancelled = true;
-      map.current?.remove();
+      pins.forEach((p) => p.setMap(null));
+      pins.clear();
+      extras.current.forEach((p) => p.setMap(null));
+      route.current.forEach((l) => l.setMap(null));
+      closePopup();
       map.current = null;
     };
   }, []);
 
   // Sync markers and frame them.
   useEffect(() => {
+    const g = gRef.current;
     const m = map.current;
-    if (!m || !ready) return;
-    const keep = new Set(items.map((i) => i.id));
-    for (const [id, mk] of markers.current) {
-      if (!keep.has(id)) {
-        mk.remove();
-        markers.current.delete(id);
-      }
-    }
+    if (!g || !m || !ready) return;
+    itemsById.current = new Map(items.map((i) => [i.id, i]));
+    markers.current.forEach((p) => p.setMap(null));
+    markers.current.clear();
     for (const item of items) {
-      markers.current.get(item.id)?.remove();
-      const mk = new maplibregl.Marker({ element: markerEl(item) })
-        .setLngLat([item.at.lng, item.at.lat])
-        .setPopup(new maplibregl.Popup({ offset: 14, closeButton: false, className: 'life-rpg-popup' }).setDOMContent(popupEl(item)))
-        .addTo(m);
-      markers.current.set(item.id, mk);
+      const el = markerEl(item);
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (popup.current?.id === item.id) closePopup();
+        else openPopup(item.id);
+      });
+      const pin = makePin(g, el, { lat: item.at.lat, lng: item.at.lng }, 'overlayMouseTarget');
+      pin.setMap(m);
+      markers.current.set(item.id, pin);
     }
-    meMarker.current?.remove();
-    meMarker.current = me ? new maplibregl.Marker({ element: meEl() }).setLngLat([me.lng, me.lat]).addTo(m) : null;
+    if (popup.current && !itemsById.current.has(popup.current.id)) closePopup();
+    else if (popup.current) openPopup(popup.current.id);
 
-    homeMarker.current?.remove();
-    homeMarker.current = home ? new maplibregl.Marker({ element: homeEl() }).setLngLat([home.lng, home.lat]).addTo(m) : null;
+    extras.current.forEach((p) => p.setMap(null));
+    extras.current = [
+      ...(me ? [makePin(g, meEl(), me, 'overlayMouseTarget')] : []),
+      ...(home ? [makePin(g, homeEl(), home, 'overlayMouseTarget')] : []),
+    ];
+    extras.current.forEach((p) => p.setMap(m));
 
     const points = [...items.map((i) => i.at), ...(me ? [me] : []), ...(home ? [home] : [])];
-    if (points.length === 1) m.flyTo({ center: [points[0].lng, points[0].lat], zoom: 14 });
-    else if (points.length > 1) {
-      const b = new maplibregl.LngLatBounds();
-      points.forEach((p) => b.extend([p.lng, p.lat]));
-      m.fitBounds(b, { padding: 60, maxZoom: 15 });
+    if (points.length === 1) {
+      m.panTo(points[0]);
+      m.setZoom(14);
+    } else if (points.length > 1) {
+      const b = new g.LatLngBounds();
+      points.forEach((p) => b.extend(p));
+      m.fitBounds(b, 60);
+      g.event.addListenerOnce(m, 'idle', () => (m.getZoom() ?? 0) > 15 && m.setZoom(15));
     }
   }, [items, me, home, ready]);
 
   useEffect(() => {
-    const m = map.current;
-    if (!m || !ready) return;
-    const src = m.getSource('route') as maplibregl.GeoJSONSource | undefined;
-    src?.setData({ ...EMPTY_LINE, geometry: { type: 'LineString', coordinates: routeLine } });
+    if (!ready) return;
+    const path = routeLine.map(([lng, lat]) => ({ lat, lng }));
+    route.current.forEach((l) => l.setPath(path));
   }, [routeLine, ready]);
 
   useEffect(() => {
     const m = map.current;
-    const mk = focusId ? markers.current.get(focusId) : undefined;
-    if (!m || !mk) return;
-    m.flyTo({ center: mk.getLngLat(), zoom: Math.max(m.getZoom(), 14) });
-    if (!mk.getPopup()?.isOpen()) mk.togglePopup();
+    const item = focusId ? itemsById.current.get(focusId) : undefined;
+    if (!m || !item) return;
+    m.panTo(item.at);
+    m.setZoom(Math.max(m.getZoom() ?? 0, 14));
+    openPopup(item.id);
   }, [focusId, ready]);
 
   return (
     <div style={{ position: 'relative', height: '62vh', minHeight: 360, borderRadius: 12, overflow: 'hidden', border: `1px solid ${HUD.panelEdge}`, background: CITY.land }}>
-      <style>{`.life-rpg-popup .maplibregl-popup-content{background:${HUD.panel};border:1px solid ${HUD.panelEdge};border-radius:10px;padding:12px}.life-rpg-popup .maplibregl-popup-tip{display:none}.maplibregl-ctrl-group{background:${HUD.panel};border:1px solid ${HUD.panelEdge}}.maplibregl-ctrl-group button+button{border-top:1px solid ${HUD.panelEdge}}.maplibregl-ctrl-icon{filter:invert(1)}.maplibregl-ctrl-attrib{background:rgba(11,13,18,.7)!important;color:${HUD.muted}}.maplibregl-ctrl-attrib a{color:${HUD.muted}}`}</style>
       <div ref={box} style={{ position: 'absolute', inset: 0 }} />
       {error ? (
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: HUD.muted, font: '14px system-ui' }}>
+        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', color: HUD.muted, font: '14px system-ui' }}>
           Couldn't load the map ({error}).
         </div>
       ) : null}
