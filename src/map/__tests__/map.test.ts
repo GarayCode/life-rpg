@@ -5,7 +5,7 @@ import { HUSTLES } from '@/game/missions';
 
 import { candidates, createGeocoder, isPlace, shortAddress, venueFromText } from '../geocode';
 import { directionsUrl, mapItems } from '../items';
-import { CITY, nightCity } from '../style';
+import { CITY, NIGHT_CITY } from '../style';
 
 const D = '2026-12-07';
 
@@ -70,20 +70,14 @@ describe('mapItems', () => {
   });
 });
 
-describe('nightCity', () => {
-  it('recolours layers and drops points of interest', () => {
-    const out = nightCity({
-      layers: [
-        { id: 'background', type: 'background', paint: { 'background-color': '#fff' } },
-        { id: 'water', type: 'fill', 'source-layer': 'water', paint: {} },
-        { id: 'highway_motorway', type: 'line', paint: {} },
-        { id: 'poi_label', type: 'symbol' },
-      ],
-    });
-    expect(out.layers.map((l) => l.id)).toEqual(['background', 'water', 'highway_motorway']);
-    expect(out.layers[0].paint?.['background-color']).toBe(CITY.land);
-    expect(out.layers[1].paint?.['fill-color']).toBe(CITY.water);
-    expect(out.layers[2].paint?.['line-color']).toBe(CITY.highway);
+describe('NIGHT_CITY', () => {
+  it('paints Google Maps in the night city colours and hides business icons', () => {
+    const colorOf = (featureType: string | undefined, elementType: string) =>
+      NIGHT_CITY.find((r) => r.featureType === featureType && r.elementType === elementType)?.stylers[0].color;
+    expect(colorOf(undefined, 'geometry')).toBe(CITY.land);
+    expect(colorOf('water', 'geometry')).toBe(CITY.water);
+    expect(colorOf('road.highway', 'geometry')).toBe(CITY.highway);
+    expect(NIGHT_CITY.find((r) => r.featureType === 'poi' && !r.elementType)?.stylers).toEqual([{ visibility: 'off' }]);
   });
 });
 
