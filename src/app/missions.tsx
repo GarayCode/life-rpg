@@ -62,7 +62,7 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
       <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => setConfirmingDone(true)} />
       <ConfirmModal
         visible={confirmingDone}
-        title="Sidejob complete?"
+        title={optional ? 'Sidejob complete?' : 'Mission complete?'}
         message={`Did you finish "${m.title}"?`}
         confirmLabel="Done"
         confirmColor={HUD.pink}
