@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { useGame } from '@/data/store';
 import { dailyBoard, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate } from '@/game/missions';
-import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
+import { HEADER_FONT, HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { ConfirmModal } from '@/hud/confirm-modal';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
@@ -26,7 +26,7 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
       <StatIcon stat={m.stat} />
       <View style={{ flex: 1 }}>
-        <T bold>{m.title}</T>
+        <Text style={{ color: HUD.text, fontFamily: HEADER_FONT, fontSize: 18, lineHeight: 24, letterSpacing: 0.5 }}>{m.title.toUpperCase()}</Text>
         <T muted variant="caption">
           {m.startsAt ? `${formatTime(m.startsAt)} · Calendar · ` : ''}
           {STAT_LABELS[m.stat]} · {m.xp} XP
