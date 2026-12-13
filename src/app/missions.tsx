@@ -17,6 +17,9 @@ const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 /** Done buttons share one width so the column lines up. */
 const ACTION_WIDTH = 76;
 
+/** Mission and story titles: caps in the header font. */
+const ITEM_TITLE = { color: HUD.text, fontFamily: HEADER_FONT, fontSize: 18, lineHeight: 24, letterSpacing: 0.5 } as const;
+
 function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?: boolean; removable?: boolean }) {
   const { state, today, dispatch } = useGame();
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
@@ -33,7 +36,7 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
       <StatIcon stat={m.stat} />
       <View style={{ flex: 1 }}>
-        <Text style={{ color: HUD.text, fontFamily: HEADER_FONT, fontSize: 18, lineHeight: 24, letterSpacing: 0.5 }}>{m.title.toUpperCase()}</Text>
+        <Text style={ITEM_TITLE}>{m.title.toUpperCase()}</Text>
         <T muted variant="caption">
           {m.startsAt ? `${formatTime(m.startsAt)} · Calendar · ` : ''}
           {STAT_LABELS[m.stat]} · {m.xp} XP
@@ -219,7 +222,7 @@ function MyStory() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <StatIcon stat={s.stat} />
               <View style={{ flex: 1 }}>
-                <T bold>{s.title}</T>
+                <Text style={ITEM_TITLE}>{s.title.toUpperCase()}</Text>
               </View>
               <T muted variant="caption">
                 {finished}/{s.chapters.length}
