@@ -37,9 +37,7 @@ const ENTRY_CARD = {
 } as const;
 
 /** Mission and story titles: caps in the header font. */
-const ITEM_TITLE = { color: HUD.text, fontFamily: HEADER_FONT, fontSize: 18, lineHeight: 24, letterSpacing: 0.5 } as const;
-/** A step up for the cards in Today's Missions and My Story. */
-const CARD_TITLE = { ...ITEM_TITLE, fontSize: 21, lineHeight: 27 } as const;
+const ITEM_TITLE = { color: HUD.text, fontFamily: HEADER_FONT, fontSize: 21, lineHeight: 27, letterSpacing: 0.5 } as const;
 
 function MissionRow({
   m,
@@ -74,7 +72,7 @@ function MissionRow({
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }, card ? ENTRY_CARD : null]}>
       <StatIcon stat={m.stat} />
       <View style={{ flex: 1 }}>
-        <Text style={card ? CARD_TITLE : ITEM_TITLE}>{m.title.toUpperCase()}</Text>
+        <Text style={ITEM_TITLE}>{m.title.toUpperCase()}</Text>
         <T muted variant="caption">
           {m.startsAt ? `${formatTime(m.startsAt)} · Calendar · ` : ''}
           {STAT_LABELS[m.stat]} · {m.xp} XP
@@ -474,7 +472,7 @@ function MyStory() {
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <StatIcon stat={s.stat} />
               <View style={{ flex: 1 }}>
-                <Text style={CARD_TITLE}>{s.title.toUpperCase()}</Text>
+                <Text style={ITEM_TITLE}>{s.title.toUpperCase()}</Text>
                 <View style={{ flexDirection: 'row', gap: 18 }}>
                   <TextAction label="Edit" a11y={`Edit ${s.title}`} onPress={() => setEditingId(s.id)} />
                   <TextAction label="Remove" a11y={`Remove ${s.title}`} onPress={() => setRemovingId(s.id)} />
