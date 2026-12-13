@@ -17,7 +17,10 @@ const MIN_GAP_MS = 200;
 /** Place names still come from OpenStreetMap's Nominatim, which allows one request a second. */
 const NAME_GAP_MS = 1100;
 
-type Cache = Record<string, LatLng | { miss: number }>;
+/** Google's terms allow keeping looked-up coordinates for up to 30 days, so hits are refreshed after that. */
+const HIT_TTL_MS = 30 * 86_400_000;
+
+type Cache = Record<string, (LatLng & { at?: number }) | { miss: number }>;
 const NAME_CACHE_KEY = 'life-rpg/place-names/v1';
 /** `name: null` means the spot has no name; retried after a day like a geocode miss. */
 type NameCache = Record<string, { name: string | null; at: number }>;
@@ -150,7 +153,8 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
       const c = cache[key];
       if (!c) return undefined;
       if ('miss' in c) return deps.now() - c.miss < MISS_TTL_MS ? null : undefined;
-      return c;
+      // Older entries have no timestamp: refresh them too.
+      return c.at !== undefined && deps.now() - c.at < HIT_TTL_MS ? { lat: c.lat, lng: c.lng } : undefined;
     };
     const now = cached();
     if (now !== undefined) return Promise.resolve(now);
@@ -162,7 +166,7 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
         hit = await lookup(c);
         if (hit) break;
       }
-      cache[key] = hit ?? { miss: deps.now() };
+      cache[key] = hit ? { ...hit, at: deps.now() } : { miss: deps.now() };
       persist();
       return hit;
     });
