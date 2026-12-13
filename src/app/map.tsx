@@ -9,7 +9,7 @@ import { CityMap } from '@/map/city-map';
 import type { PlacedItem } from '@/map/city-map.types';
 import { createGeocoder, type LatLng } from '@/map/geocode';
 import { mapItems } from '@/map/items';
-import { googleMapsRoute } from '@/map/osrm';
+import { googleMapsRoute } from '@/map/routes';
 import { useRoute } from '@/map/use-route';
 
 const geocoder = createGeocoder();
@@ -224,7 +224,6 @@ export default function MapScreen() {
             </View>
           );
         })}
-        <T muted size={11}>Addresses and routes: © OpenStreetMap contributors (Nominatim, OSRM).</T>
       </Panel>
     </Screen>
   );

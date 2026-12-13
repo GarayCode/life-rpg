@@ -9,31 +9,28 @@ import { CITY, NIGHT_CITY } from '../style';
 
 const D = '2026-12-07';
 
-function fakeDeps(hits: Record<string, { lat: string; lon: string }[]>) {
+function fakeDeps(hits: Record<string, { lat: number; lng: number }>) {
   const store: Record<string, string> = {};
   let t = 0;
-  const fetch = vi.fn(async (url: string) => {
-    const q = new URL(url).searchParams.get('q') as string;
-    return { ok: true, json: async () => hits[q] ?? [] } as Response;
-  });
+  const search = vi.fn(async (q: string) => hits[q] ?? null);
   return {
-    fetch: fetch as unknown as typeof globalThis.fetch,
+    search,
     storage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v) },
     now: () => t,
     sleep: async (ms: number) => void (t += ms),
-    calls: fetch,
+    calls: search,
     clock: () => t,
   };
 }
 
 describe('geocoder', () => {
-  it('caches results, including misses, and spaces requests 1.1 s apart', async () => {
-    const deps = fakeDeps({ 'Wrigley Field, Chicago': [{ lat: '41.948', lon: '-87.655' }] });
+  it('caches results, including misses, and spaces requests apart', async () => {
+    const deps = fakeDeps({ 'Wrigley Field, Chicago': { lat: 41.948, lng: -87.655 } });
     const g = createGeocoder(deps);
     const [a, b] = await Promise.all([g.geocode('Wrigley Field, Chicago'), g.geocode('Nowhere Land 999')]);
     expect(a).toEqual({ lat: 41.948, lng: -87.655 });
     expect(b).toBeNull();
-    expect(deps.clock()).toBeGreaterThanOrEqual(1100);
+    expect(deps.clock()).toBeGreaterThanOrEqual(200);
     await g.geocode('  wrigley field,   CHICAGO ');
     await g.geocode('Nowhere Land 999');
     expect(deps.calls).toHaveBeenCalledTimes(2);
@@ -102,7 +99,7 @@ describe('candidates', () => {
     expect(candidates('Girl & the Goat, Chicago, IL, USA')).toEqual(['Girl & the Goat, Chicago, IL, USA', 'Girl & the Goat, Chicago, IL']);
   });
   it('falls back through candidates until one hits', async () => {
-    const deps = fakeDeps({ '60 E Grand Ave, Chicago, IL 60611, USA': [{ lat: '41.89', lon: '-87.62' }] });
+    const deps = fakeDeps({ '60 E Grand Ave, Chicago, IL 60611, USA': { lat: 41.89, lng: -87.62 } });
     const g = createGeocoder(deps);
     expect(await g.geocode("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toEqual({ lat: 41.89, lng: -87.62 });
     expect(deps.calls).toHaveBeenCalledTimes(2);
