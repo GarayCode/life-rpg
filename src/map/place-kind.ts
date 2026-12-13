@@ -20,10 +20,21 @@ const RULES: [PlaceKind, RegExp][] = [
   ],
 ];
 
+const STREET = /^\d+[a-z]?\s|\b(st|street|ave|avenue|blvd|boulevard|rd|road|dr|drive|ln|lane|way|pike|hwy|highway|pkwy|parkway|ct|court|pl|place|cir|circle|ter|terrace|trl|trail|sq|square)\.?(\s+(n|s|e|w|ne|nw|se|sw)\.?)?(\s*#\s*\w+)?$/i;
+
+/** The location without its street address, so "45 Bank St" or "9 Mall Dr" don't look like a bank or a mall. */
+export function placeText(location: string): string {
+  return location
+    .split(',')
+    .map((p) => p.trim())
+    .filter((p) => p && !STREET.test(p))
+    .join(', ');
+}
+
 /** Picks the icon for a calendar event or hustle from its title and location text. */
 export function placeKind(title: string, location: string): PlaceKind | undefined {
-  // The location says what the place is; the title only helps when the location is a bare address.
-  for (const text of [location, title]) {
+  // The place name says what the place is; the title only helps when the location is a bare address.
+  for (const text of [placeText(location), title]) {
     for (const [kind, re] of RULES) if (re.test(text)) return kind;
   }
   return undefined;

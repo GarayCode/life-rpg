@@ -25,6 +25,14 @@ describe('placeKind', () => {
     expect(placeKind('Dentist', '700 Old Hickory Blvd #204, Brentwood, TN')).toBeUndefined();
     expect(placeKind('Gym', 'Barnes & Noble Park')).toBeUndefined();
   });
+  it('ignores street names', () => {
+    expect(placeKind('Dentist', '1200 Market St, Philadelphia, PA')).toBeUndefined();
+    expect(placeKind('Meeting', '45 Bank St, New York, NY')).toBeUndefined();
+    expect(placeKind('Doctor', '300 Chase Ave, Miami, FL')).toBeUndefined();
+    expect(placeKind('Therapy', '9 Mall Dr #4, Austin, TX')).toBeUndefined();
+    expect(placeKind('Meeting', 'Market Street, San Francisco')).toBeUndefined();
+    expect(placeKind('Lunch', 'Market Street Grill, 10 Market St')).toBe('food');
+  });
 });
 
 describe('isHome', () => {
