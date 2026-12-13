@@ -20,8 +20,6 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
   const { state, today, dispatch } = useGame();
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
   const [confirming, setConfirming] = useState(false);
-  // Finished: drop it from the list (it moves to History).
-  if (state.missions.some((x) => x.id === m.id && x.acceptedOn === today && x.status === 'completed')) return null;
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
       <StatIcon stat={m.stat} />
