@@ -585,7 +585,7 @@ export default function MissionsScreen() {
         title="TODAY'S MISSIONS"
         big
         leading={<Image source={AVATAR} style={AVATAR_STYLE} accessibilityLabel="Your avatar" />}
-        subtitle={<Text style={{ color: HUD.header, ...TYPE.label, fontWeight: '700', letterSpacing: 0.3 }}>{todayLabel}</Text>}>
+        subtitle={<Text style={{ color: HUD.header, ...TYPE.label, fontWeight: '700', letterSpacing: 0.3 }}>{todayLabel.toUpperCase()}</Text>}>
         <Text style={{ color: HUD.text, ...TYPE.label, fontWeight: '500' }}>
           {motivation.lead}{' '}
           <Text style={{ color: HUD.pink, fontWeight: '700' }}>{motivation.push}</Text>
