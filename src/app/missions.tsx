@@ -194,8 +194,10 @@ function StatPicker({ value, onChange }: { value: StatKey; onChange: (k: StatKey
 function EditCalendarModal({ m, onClose }: { m: MissionTemplate; onClose: () => void }) {
   const { today, dispatch } = useGame();
   const [title, setTitle] = useState(m.title);
-  const [start, setStart] = useState(m.startsAt ? formatTime(m.startsAt) : '');
-  const [end, setEnd] = useState(m.endsAt ? formatTime(m.endsAt) : '');
+  const startText = m.startsAt ? formatTime(m.startsAt) : '';
+  const endText = m.endsAt ? formatTime(m.endsAt) : '';
+  const [start, setStart] = useState(startText);
+  const [end, setEnd] = useState(endText);
   const [location, setLocation] = useState(m.location ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -211,7 +213,9 @@ function EditCalendarModal({ m, onClose }: { m: MissionTemplate; onClose: () => 
     setSaving(true);
     setError(null);
     try {
-      await updateCalendarMission(dispatch, m.id, { title, start: startIso, end: endIso, location });
+      // Only send times you changed, so a title or place edit never reshapes the event.
+      const timesChanged = start !== startText || end !== endText;
+      await updateCalendarMission(dispatch, m.id, { title, location, ...(timesChanged ? { start: startIso, end: endIso } : {}) });
       onClose();
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e));

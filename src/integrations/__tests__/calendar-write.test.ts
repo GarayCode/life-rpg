@@ -35,6 +35,10 @@ describe('calendar writes', () => {
     expect(JSON.parse(init.body)).toMatchObject({ summary: 'Gym', location: '1 Main St', start: { dateTime: local(9) } });
   });
 
+  it('leaves times out when not given', () => {
+    expect(patchBody({ title: 'A', location: '' })).toEqual({ summary: 'A', location: '' });
+  });
+
   it('deletes the event and maps errors', async () => {
     const fetchMock = vi.fn().mockResolvedValueOnce(new Response(null, { status: 204 }));
     vi.stubGlobal('fetch', fetchMock);
