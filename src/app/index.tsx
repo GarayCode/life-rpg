@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { DAILY_GOAL_XP } from '@/data/daily';
 import { useGame } from '@/data/store';
-import { HUD, STAT_LABELS, SUB_LABELS, type StatKey } from '@/hud/palette';
+import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { Bar, Panel, Screen, T } from '@/hud/ui';
 
 const STATS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
@@ -12,7 +13,7 @@ function formatCash(n: number) {
 }
 
 export default function HudScreen() {
-  const { state, stats, dispatch } = useGame();
+  const { state, stats, daily, dispatch } = useGame();
   const [open, setOpen] = useState<StatKey | null>(null);
   const netWorth = state.money.netWorth?.at(-1)?.value;
 
@@ -57,34 +58,35 @@ export default function HudScreen() {
         </Panel>
       </Pressable>
 
-      <Panel title="Stats">
+      <Panel title="Today's Stats">
         {STATS.map((key) => {
-          const { score, subs } = stats[key];
+          const { xp, goal, missions } = daily[key];
           const color = HUD[key];
           const expanded = open === key;
+          const done = xp >= goal;
           return (
             <Pressable
               key={key}
               onPress={() => setOpen(expanded ? null : key)}
               accessibilityRole="button"
+              accessibilityLabel={`${STAT_LABELS[key]}: ${xp} of ${goal} XP today`}
               style={{ gap: 6, paddingVertical: 4 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <T bold>{STAT_LABELS[key]}</T>
-                <T bold color={color}>{score === null ? 'No data' : score}</T>
+                <T bold color={done ? HUD.success : color}>
+                  {xp} / {goal} XP{done ? ' ✓' : ''}
+                </T>
               </View>
-              <Bar value={(score ?? 0) / 100} color={color} />
+              <Bar value={xp / goal} color={color} />
               {expanded ? (
                 <View style={{ gap: 6, paddingLeft: 8, paddingTop: 4 }}>
-                  {subs.length === 0 ? <T muted size={13}>Log something to start this stat.</T> : null}
-                  {subs.map((s) => (
-                    <View key={s.key} style={{ gap: 3 }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <T muted size={13}>
-                          {SUB_LABELS[s.key] ?? s.key} · weight {Math.round(s.weight * 100)}%
-                        </T>
-                        <T size={13}>{s.value === null ? 'no data' : Math.round(s.value * 100)}</T>
+                  {missions.length === 0 ? <T muted size={13}>No {STAT_LABELS[key]} missions done yet today.</T> : null}
+                  {missions.map((m, i) => (
+                    <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                      <View style={{ flex: 1 }}>
+                        <T muted size={13}>{m.title}</T>
                       </View>
-                      <Bar value={s.value ?? 0} color={color} height={4} />
+                      <T size={13}>+{m.xp}</T>
                     </View>
                   ))}
                 </View>
@@ -92,7 +94,13 @@ export default function HudScreen() {
             </Pressable>
           );
         })}
-        <T muted size={12}>Tap a stat to see what moved it.</T>
+        {daily.storyBonus ? (
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+            <T bold>My Story bonus</T>
+            <T bold color={HUD.xp}>+{daily.storyBonus} XP</T>
+          </View>
+        ) : null}
+        <T muted size={12}>Goal is {DAILY_GOAL_XP} XP per stat. Resets at midnight. Tap a stat to see today's missions.</T>
       </Panel>
     </Screen>
   );
