@@ -199,12 +199,11 @@ function EditCalendarModal({ m, onClose }: { m: MissionTemplate; onClose: () => 
   const [location, setLocation] = useState(m.location ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Keep each time on the event's own day; an end that lands at or before the start rolls past midnight.
+  // Times stay on the event's start day; an end at or before the start means it runs past midnight.
   const startDay = m.startsAt ? localToday(new Date(m.startsAt)) : today;
-  const endDay = m.endsAt ? localToday(new Date(m.endsAt)) : startDay;
   const startIso = timeOnDate(startDay, start);
-  const endSameDay = timeOnDate(endDay, end);
-  const endIso = endSameDay && startIso && endSameDay <= startIso ? timeOnDate(addDays(endDay, 1), end) : endSameDay;
+  const endSameDay = timeOnDate(startDay, end);
+  const endIso = endSameDay && startIso && endSameDay <= startIso ? timeOnDate(addDays(startDay, 1), end) : endSameDay;
   const timesOk = !!startIso && !!endIso && endIso > startIso;
   const valid = title.trim().length > 0 && timesOk && !saving;
   const save = async () => {
