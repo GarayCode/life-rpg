@@ -571,7 +571,7 @@ export default function MissionsScreen() {
       <Panel title="Side jobs" big>
         <T muted variant="label">Side jobs for extra XP. Increase your skills and reputation.</T>
         {optional.map((m) => (
-          <MissionRow key={m.id} m={m} optional editable />
+          <MissionRow key={m.id} m={m} optional editable card />
         ))}
       </Panel>
     </Screen>
