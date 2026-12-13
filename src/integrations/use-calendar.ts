@@ -4,7 +4,7 @@ import { localToday } from '@/data/dates';
 import type { Action } from '@/data/state';
 
 import { googleAuthSupported, requestCalendarToken, revokeCalendarToken } from './google-auth';
-import { CalendarAuthError, eventsToHustles, fetchDayEvents } from './google-calendar';
+import { CalendarAuthError, deleteEvent, eventsToHustles, fetchDayEvents, patchEvent, type EventPatch } from './google-calendar';
 
 export const GOOGLE_CLIENT_ID = process.env.EXPO_PUBLIC_GOOGLE_WEB_CLIENT_ID ?? '';
 
@@ -19,8 +19,11 @@ type CalendarState = {
   count: number;
 };
 
-/** Web only: the short-lived (about 1 h) read-only token is kept so reloads don't need Google again. */
-const STORAGE_KEY = 'life-rpg/google-calendar';
+/**
+ * Web only: the short-lived (about 1 h) token is kept so reloads don't need Google again.
+ * v2: the edit scope; read-only grants from v1 need one more Connect tap.
+ */
+const STORAGE_KEY = 'life-rpg/google-calendar-v2';
 const storage: Storage | null = typeof localStorage === 'undefined' ? null : localStorage;
 
 function load(): Pick<CalendarState, 'token' | 'expiresAt' | 'linked'> {
@@ -80,6 +83,31 @@ export async function syncCalendar(dispatch: (a: Action) => void, interactive = 
   } catch (e) {
     set({ syncing: false, error: e instanceof Error ? e.message : String(e) });
   }
+}
+
+/** Runs a write against Google, renewing the token once if it was refused. */
+async function withToken(run: (token: string) => Promise<void>) {
+  try {
+    await run(await ensureToken(false));
+  } catch (e) {
+    if (!(e instanceof CalendarAuthError)) throw e;
+    set({ token: null, expiresAt: 0 });
+    await run(await ensureToken(true));
+  }
+}
+
+const eventId = (missionId: string) => missionId.replace(/^cal:/, '');
+
+/** Saves an edit to a calendar mission back to Google Calendar, then re-syncs. Throws with a readable message on failure. */
+export async function updateCalendarMission(dispatch: (a: Action) => void, missionId: string, patch: EventPatch) {
+  await withToken((t) => patchEvent(t, eventId(missionId), patch));
+  await syncCalendar(dispatch, false);
+}
+
+/** Deletes a calendar mission's event from Google Calendar and removes it from today's list. */
+export async function deleteCalendarMission(dispatch: (a: Action) => void, missionId: string) {
+  await withToken((t) => deleteEvent(t, eventId(missionId)));
+  dispatch({ type: 'dismissHustle', date: localToday(), id: missionId });
 }
 
 export function disconnectCalendar() {

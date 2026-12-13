@@ -1,8 +1,11 @@
 import type { MissionTemplate } from '@/game/missions';
 import type { StatKey } from '@/hud/palette';
 
-/** Read-only access to calendar events; the app never writes to the calendar. */
-export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events.readonly';
+/**
+ * Read and edit access to calendar events. The app only ever edits or deletes events it imported
+ * into Today's Missions, and only when you tap Edit or Delete on one.
+ */
+export const CALENDAR_SCOPE = 'https://www.googleapis.com/auth/calendar.events';
 
 export type CalendarEvent = {
   id: string;
@@ -59,6 +62,62 @@ export async function fetchDayEvents(accessToken: string, date: string): Promise
   if (!res.ok) throw new Error(`Google Calendar error ${res.status}`);
   const body = (await res.json()) as { items?: ApiEvent[] };
   return (body.items ?? []).map(parseEvent);
+}
+
+const eventUrl = (eventId: string) => `https://www.googleapis.com/calendar/v3/calendars/primary/events/${encodeURIComponent(eventId)}`;
+
+async function check(res: Response, what: string) {
+  if (res.status === 401) throw new CalendarAuthError(`Google Calendar refused access (${res.status})`);
+  if (res.status === 403) throw new CalendarAuthError(`Google Calendar didn't allow ${what}. Reconnect Calendar and allow editing.`);
+  if (res.status === 404 || res.status === 410) throw new Error('That event is no longer in your Google Calendar.');
+  if (!res.ok) throw new Error(`Google Calendar error ${res.status}`);
+}
+
+export type EventPatch = { title: string; start: string; end: string; location: string };
+
+/** Event body for a PATCH: title, times (ISO, with the device's time zone) and place. */
+export function patchBody(p: EventPatch) {
+  const timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  return {
+    summary: p.title.trim(),
+    location: p.location.trim(),
+    start: { dateTime: p.start, timeZone },
+    end: { dateTime: p.end, timeZone },
+  };
+}
+
+/** Changes an event's title, time and place in the user's primary calendar. */
+export async function patchEvent(accessToken: string, eventId: string, p: EventPatch): Promise<void> {
+  const res = await fetch(eventUrl(eventId), {
+    method: 'PATCH',
+    headers: { Authorization: `Bearer ${accessToken}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify(patchBody(p)),
+  });
+  await check(res, 'editing');
+}
+
+/** Deletes an event from the user's primary calendar. Guests are not emailed. */
+export async function deleteEvent(accessToken: string, eventId: string): Promise<void> {
+  const res = await fetch(eventUrl(eventId), { method: 'DELETE', headers: { Authorization: `Bearer ${accessToken}` } });
+  await check(res, 'deleting');
+}
+
+/**
+ * Today at a typed time: "9:30", "9:30 AM", "930pm", "14:00", "2 pm". Returns an ISO string, or null
+ * if it can't be read.
+ */
+export function timeOnDate(date: string, text: string): string | null {
+  const m = text.trim().toLowerCase().match(/^(\d{1,2})(?::?(\d{2}))?\s*([ap])?\.?m?\.?$/);
+  if (!m) return null;
+  let h = Number(m[1]);
+  const min = Number(m[2] ?? 0);
+  if (min > 59) return null;
+  if (m[3]) {
+    if (h < 1 || h > 12) return null;
+    h = (h % 12) + (m[3] === 'p' ? 12 : 0);
+  } else if (h > 23) return null;
+  const [y, mo, d] = date.split('-').map(Number);
+  return new Date(y, mo - 1, d, h, min).toISOString();
 }
 
 const KEYWORDS: [StatKey, RegExp][] = [
