@@ -151,18 +151,24 @@ function homeEl(): HTMLElement {
 
 /** Your position: the location badge, turned to your heading when the browser reports one. */
 function meEl(heading?: number): HTMLElement {
-  const el = document.createElement('img');
-  el.src = MY_LOCATION_ICON;
-  el.alt = 'You are here';
-  el.draggable = false;
-  Object.assign(el.style, {
-    width: '34px',
-    height: '34px',
+  // The pin positions this box; only the image turns, so turning never moves it off your spot.
+  const box = document.createElement('div');
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', 'You are here');
+  Object.assign(box.style, { width: '34px', height: '34px', pointerEvents: 'none' });
+  const img = document.createElement('img');
+  img.src = MY_LOCATION_ICON;
+  img.alt = '';
+  img.draggable = false;
+  Object.assign(img.style, {
+    display: 'block',
+    width: '100%',
+    height: '100%',
     filter: `drop-shadow(0 0 6px ${HUD.text})`,
-    rotate: heading === undefined ? '0deg' : `${heading}deg`,
-    pointerEvents: 'none',
+    transform: heading === undefined ? 'none' : `rotate(${heading}deg)`,
   });
-  return el;
+  box.append(img);
+  return box;
 }
 
 /** An HTML element pinned to a map point, so markers and popups keep the HUD look on Google Maps. */
