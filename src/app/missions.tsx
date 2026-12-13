@@ -109,7 +109,7 @@ function CalendarHustles() {
   if (!cal.supported) return null;
   return (
     <View style={{ gap: 4 }}>
-      <View style={{ gap: 4, marginBottom: 12 }}>
+      <View style={{ gap: 4, marginBottom: 22 }}>
       {!cal.configured ? (
         <T muted variant="caption">Add your Google client ID to import today's appointments (see Account).</T>
       ) : cal.connected ? (
