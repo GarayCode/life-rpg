@@ -6,12 +6,12 @@ export const HUD = {
   text: '#F2F4F8',
   muted: '#8B93A7',
   health: '#E03C3C',
-  money: '#2EE86B',
+  money: '#4CD964',
   skills: '#4FA3FF',
   reputation: '#C77DFF',
   heat: '#FF6B00',
   /** Done / complete states, kept apart from stat colours. */
-  success: '#3DDC84',
+  success: '#4CD964',
   xp: '#FF8A3D',
   /** Create buttons: + Add Mission (today and My story). */
   pink: '#FF2D95',
