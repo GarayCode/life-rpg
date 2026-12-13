@@ -532,7 +532,7 @@ export default function MissionsScreen() {
       <Panel title="TODAY'S MISSIONS">
         <Text style={{ color: HUD.header, ...TYPE.label, fontWeight: '700', letterSpacing: 0.3 }}>{todayLabel}</Text>
         <Text style={{ color: HUD.text, ...TYPE.label, fontWeight: '500' }}>
-          Your goals, plus picks for your weakest stat.{' '}
+          Your goals.{' '}
           <Text style={{ color: HUD.pink, fontWeight: '700' }}>Finish before going to bed.</Text>
         </Text>
         <CalendarHustles />
