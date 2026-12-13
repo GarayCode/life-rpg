@@ -15,7 +15,10 @@ const MISS_TTL_MS = 86_400_000;
 /** Spaces lookups a little, well inside Google's per-second limit. */
 const MIN_GAP_MS = 200;
 
-type Cache = Record<string, LatLng | { miss: number }>;
+/** Google's terms allow keeping looked-up coordinates for up to 30 days, so hits are refreshed after that. */
+const HIT_TTL_MS = 30 * 86_400_000;
+
+type Cache = Record<string, (LatLng & { at?: number }) | { miss: number }>;
 
 export type GeocoderDeps = {
   /** One lookup: the best match for the text, or null. */
@@ -109,7 +112,8 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
       const c = cache[key];
       if (!c) return undefined;
       if ('miss' in c) return deps.now() - c.miss < MISS_TTL_MS ? null : undefined;
-      return c;
+      // Older entries have no timestamp: refresh them too.
+      return c.at !== undefined && deps.now() - c.at < HIT_TTL_MS ? { lat: c.lat, lng: c.lng } : undefined;
     };
     const now = cached();
     if (now !== undefined) return Promise.resolve(now);
@@ -121,7 +125,7 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
         hit = await lookup(c);
         if (hit) break;
       }
-      cache[key] = hit ?? { miss: deps.now() };
+      cache[key] = hit ? { ...hit, at: deps.now() } : { miss: deps.now() };
       persist();
       return hit;
     });

@@ -104,6 +104,17 @@ describe('candidates', () => {
     expect(await g.geocode("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toEqual({ lat: 41.89, lng: -87.62 });
     expect(deps.calls).toHaveBeenCalledTimes(2);
   });
+  it('refreshes saved coordinates after 30 days', async () => {
+    const deps = fakeDeps({ 'Wrigley Field, Chicago': { lat: 41.948, lng: -87.655 } });
+    const g = createGeocoder(deps);
+    await g.geocode('Wrigley Field, Chicago');
+    await deps.sleep(29 * 86_400_000);
+    await g.geocode('Wrigley Field, Chicago');
+    expect(deps.calls).toHaveBeenCalledTimes(1);
+    await deps.sleep(2 * 86_400_000);
+    expect(await g.geocode('Wrigley Field, Chicago')).toEqual({ lat: 41.948, lng: -87.655 });
+    expect(deps.calls).toHaveBeenCalledTimes(2);
+  });
   it('retries a miss after a day', async () => {
     const deps = fakeDeps({});
     const g = createGeocoder(deps);
