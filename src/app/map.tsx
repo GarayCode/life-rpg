@@ -241,7 +241,7 @@ export default function MapScreen() {
             </View>
           );
         })}
-        <T muted variant="micro">Map data © OpenStreetMap contributors. Addresses: OpenStreetMap Nominatim. Routes: OSRM.</T>
+        <T muted variant="micro">Addresses and routes: © OpenStreetMap contributors (Nominatim, OSRM).</T>
       </Panel>
     </Screen>
   );
