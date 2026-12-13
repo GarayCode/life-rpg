@@ -10,21 +10,30 @@ import { formatTime } from '@/integrations/google-calendar';
 import type { CityMapProps, PlacedItem } from './city-map.types';
 import { directionsUrl } from './items';
 import { GOOGLE_MAPS_KEY, loadGoogleMaps } from './google-maps';
+import type { PlaceKind } from './place-kind';
 import { CITY, NIGHT_CITY } from './style';
 
-const MY_LOCATION_ICON = Asset.fromModule(require('@/assets/images/my-location.png')).uri;
+const icon = (mod: number) => Asset.fromModule(mod).uri;
+const MY_LOCATION_ICON = icon(require('@/assets/images/my-location.png'));
+const PLACE_ICONS: Record<PlaceKind, string> = {
+  bar: icon(require('@/assets/images/places/bar.png')),
+  food: icon(require('@/assets/images/places/food.png')),
+  barber: icon(require('@/assets/images/places/barber.png')),
+  car: icon(require('@/assets/images/places/car.png')),
+  shopping: icon(require('@/assets/images/places/shopping.png')),
+  bank: icon(require('@/assets/images/places/bank.png')),
+  home: icon(require('@/assets/images/places/safe-house.png')),
+};
 const US_CENTER = { lat: 38.5, lng: -96 };
 
 /**
  * Marker built with DOM APIs only (no HTML strings), so event titles can't inject markup.
- * The dot is the anchor; the time and place tag floats to its right without shifting the pin.
+ * The dot (or place icon) is the anchor; the time and place tag floats to its right without shifting the pin.
  */
-function markerEl(item: PlacedItem): HTMLElement {
-  const color = HUD[item.stat];
-  const el = document.createElement('div');
-  el.setAttribute('role', 'img');
-  el.setAttribute('aria-label', [item.title, item.startsAt ? `at ${formatTime(item.startsAt)}` : null, item.place ? `· ${item.place}` : null].filter(Boolean).join(' '));
-  Object.assign(el.style, { position: 'relative', width: '18px', height: '18px', cursor: 'pointer', opacity: item.done ? '0.5' : '1' });
+const ICON_SIZE = 30;
+
+/** Plain stat-coloured dot, for places without their own icon. */
+function dotEl(color: string): HTMLElement {
   const dot = document.createElement('div');
   Object.assign(dot.style, {
     position: 'absolute',
@@ -34,7 +43,27 @@ function markerEl(item: PlacedItem): HTMLElement {
     border: `3px solid ${HUD.bg}`,
     boxShadow: `0 0 0 2px ${color}, 0 0 14px ${color}`,
   });
-  el.append(dot);
+  return dot;
+}
+
+/** Round place icon (bar, food, bank, …) with a glow in the given colour. */
+function placeIcon(kind: PlaceKind, glow: string): HTMLElement {
+  const img = document.createElement('img');
+  img.src = PLACE_ICONS[kind];
+  img.alt = '';
+  img.draggable = false;
+  Object.assign(img.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', borderRadius: '50%', boxShadow: `0 0 12px ${glow}` });
+  return img;
+}
+
+function markerEl(item: PlacedItem): HTMLElement {
+  const color = HUD[item.stat];
+  const el = document.createElement('div');
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', [item.title, item.startsAt ? `at ${formatTime(item.startsAt)}` : null, item.place ? `· ${item.place}` : null].filter(Boolean).join(' '));
+  const size = item.kind ? ICON_SIZE : 18;
+  Object.assign(el.style, { position: 'relative', width: `${size}px`, height: `${size}px`, cursor: 'pointer', opacity: item.done ? '0.5' : '1' });
+  el.append(item.kind ? placeIcon(item.kind, color) : dotEl(color));
   if (item.startsAt || item.stopNo || item.place) {
     const tag = document.createElement('div');
     if (item.stopNo) {
@@ -68,7 +97,7 @@ function markerEl(item: PlacedItem): HTMLElement {
     }
     Object.assign(tag.style, {
       position: 'absolute',
-      left: '24px',
+      left: `${size + 6}px`,
       top: '50%',
       transform: 'translateY(-50%)',
       whiteSpace: 'nowrap',
@@ -115,25 +144,13 @@ function homeEl(): HTMLElement {
   const el = document.createElement('div');
   el.setAttribute('role', 'img');
   el.setAttribute('aria-label', 'Home');
-  Object.assign(el.style, { position: 'relative', width: '22px', height: '22px' });
-  const icon = document.createElement('div');
-  icon.textContent = '⌂';
-  Object.assign(icon.style, {
-    position: 'absolute',
-    inset: '0',
-    display: 'grid',
-    placeItems: 'center',
-    borderRadius: '6px',
-    background: HUD.text,
-    color: HUD.bg,
-    font: '700 16px system-ui, sans-serif',
-    boxShadow: `0 0 12px ${HUD.text}`,
-  });
+  Object.assign(el.style, { position: 'relative', width: `${ICON_SIZE}px`, height: `${ICON_SIZE}px` });
+  const icon = placeIcon('home', HUD.text);
   const tag = document.createElement('div');
   tag.textContent = 'HOME';
   Object.assign(tag.style, {
     position: 'absolute',
-    left: '28px',
+    left: `${ICON_SIZE + 6}px`,
     top: '50%',
     transform: 'translateY(-50%)',
     padding: '2px 7px',

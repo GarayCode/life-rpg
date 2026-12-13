@@ -2,6 +2,7 @@ import type { GameState } from '@/data/state';
 import type { StatKey } from '@/hud/palette';
 
 import { isPlace } from './geocode';
+import { isHome, placeKind, type PlaceKind } from './place-kind';
 
 export type MapItem = {
   id: string;
@@ -15,6 +16,8 @@ export type MapItem = {
   endsAt?: string;
   source: 'calendar' | 'hustle';
   done: boolean;
+  /** Which place icon to show, when the place is a recognised kind. */
+  kind?: PlaceKind;
 };
 
 /** Today's hustles and appointments that name a place. */
@@ -32,6 +35,7 @@ export function mapItems(state: GameState, today: string): MapItem[] {
       endsAt: m.endsAt,
       source: m.id.startsWith('cal:') ? 'calendar' : 'hustle',
       done: m.status === 'completed',
+      kind: isHome(m.location as string, state.homeAddress) ? 'home' : placeKind(m.title, m.location as string),
     }));
 }
 
