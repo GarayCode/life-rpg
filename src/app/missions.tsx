@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { addDays, localToday } from '@/data/dates';
 import { computeStats } from '@/data/stats';
 import { withEdits, type HustleEdit } from '@/data/state';
 import { useGame } from '@/data/store';
@@ -198,8 +199,12 @@ function EditCalendarModal({ m, onClose }: { m: MissionTemplate; onClose: () => 
   const [location, setLocation] = useState(m.location ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const startIso = timeOnDate(today, start);
-  const endIso = timeOnDate(today, end);
+  // Keep each time on the event's own day; an end that lands at or before the start rolls past midnight.
+  const startDay = m.startsAt ? localToday(new Date(m.startsAt)) : today;
+  const endDay = m.endsAt ? localToday(new Date(m.endsAt)) : startDay;
+  const startIso = timeOnDate(startDay, start);
+  const endSameDay = timeOnDate(endDay, end);
+  const endIso = endSameDay && startIso && endSameDay <= startIso ? timeOnDate(addDays(endDay, 1), end) : endSameDay;
   const timesOk = !!startIso && !!endIso && endIso > startIso;
   const valid = title.trim().length > 0 && timesOk && !saving;
   const save = async () => {
@@ -230,7 +235,7 @@ function EditCalendarModal({ m, onClose }: { m: MissionTemplate; onClose: () => 
       </View>
       {!timesOk && start && end ? (
         <T variant="caption" color={HUD.heat}>
-          {!startIso || !endIso ? 'Use a time like 9:30 AM or 14:00.' : 'The end time must be after the start.'}
+          Use a time like 9:30 AM or 14:00.
         </T>
       ) : null}
       <Field label="Place" placeholder="123 Main St, Chicago" value={location} onChangeText={setLocation} />
