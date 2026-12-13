@@ -11,8 +11,8 @@ import { EditModal } from '@/hud/edit-modal';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
 import { TAP_TARGET, TYPE } from '@/hud/type';
-import { formatTime } from '@/integrations/google-calendar';
-import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
+import { formatTime, timeOnDate } from '@/integrations/google-calendar';
+import { deleteCalendarMission, syncCalendar, updateCalendarMission, useCalendar } from '@/integrations/use-calendar';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
@@ -22,12 +22,28 @@ const ACTION_WIDTH = 76;
 /** Mission and story titles: caps in the header font. */
 const ITEM_TITLE = { color: HUD.text, fontFamily: HEADER_FONT, fontSize: 18, lineHeight: 24, letterSpacing: 0.5 } as const;
 
-function MissionRow({ m, optional, removable, editable }: { m: MissionTemplate; optional?: boolean; removable?: boolean; editable?: boolean }) {
+function MissionRow({
+  m,
+  optional,
+  removable,
+  editable,
+  calendar,
+}: {
+  m: MissionTemplate;
+  optional?: boolean;
+  removable?: boolean;
+  editable?: boolean;
+  /** Imported from Google Calendar: Edit and Delete write back to the calendar. */
+  calendar?: boolean;
+}) {
   const { state, today, dispatch } = useGame();
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
   const [confirming, setConfirming] = useState(false);
   const [confirmingDone, setConfirmingDone] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
   // Finished missions leave the list once confirmed (still saved for XP).
   if (taken?.status === 'completed') return null;
   const complete = () => {
@@ -45,12 +61,40 @@ function MissionRow({ m, optional, removable, editable }: { m: MissionTemplate; 
           {STAT_LABELS[m.stat]} · {m.xp} XP
           {m.location ? ` · ${m.location}` : ''}
         </T>
-        {removable || editable ? (
+        {removable || editable || calendar ? (
           <View style={{ flexDirection: 'row', gap: 18 }}>
-            {editable ? <TextAction label="Edit" a11y={`Edit ${m.title}`} onPress={() => setEditing(true)} /> : null}
+            {editable || calendar ? <TextAction label="Edit" a11y={`Edit ${m.title}`} onPress={() => setEditing(true)} /> : null}
             {removable ? <TextAction label="Remove" a11y={`Remove ${m.title}`} onPress={() => setConfirming(true)} /> : null}
+            {calendar ? <TextAction label="Delete" a11y={`Delete ${m.title} from Google Calendar`} onPress={() => setDeleting(true)} /> : null}
           </View>
         ) : null}
+        {deleteError ? (
+          <T variant="caption" color={HUD.heat}>
+            {deleteError}
+          </T>
+        ) : null}
+        {calendar ? (
+          <ConfirmModal
+            visible={deleting}
+            title="Delete from calendar?"
+            message={busy ? 'Deleting…' : `Delete "${m.title.toUpperCase()}" from your Google Calendar? This can't be undone here.`}
+            confirmLabel="Delete"
+            onCancel={() => setDeleting(false)}
+            onConfirm={async () => {
+              if (busy) return;
+              setBusy(true);
+              setDeleteError(null);
+              try {
+                await deleteCalendarMission(dispatch, m.id);
+              } catch (e) {
+                setDeleteError(e instanceof Error ? e.message : String(e));
+              }
+              setBusy(false);
+              setDeleting(false);
+            }}
+          />
+        ) : null}
+        {calendar && editing ? <EditCalendarModal m={m} onClose={() => setEditing(false)} /> : null}
         {removable ? (
           <ConfirmModal
             visible={confirming}
@@ -118,7 +162,7 @@ function CalendarHustles() {
       ) : null}
       </View>
       {appointments.map((m) => (
-        <MissionRow key={m.id} m={m} removable />
+        <MissionRow key={m.id} m={m} removable calendar />
       ))}
     </View>
   );
@@ -142,6 +186,65 @@ function StatPicker({ value, onChange }: { value: StatKey; onChange: (k: StatKey
         <Button key={k} small label={STAT_LABELS[k]} color={value === k ? HUD[k] : HUD.muted} onPress={() => onChange(k)} />
       ))}
     </View>
+  );
+}
+
+/** Edit a Google Calendar appointment: title, start and end time (today), and place. Saves to Google Calendar. */
+function EditCalendarModal({ m, onClose }: { m: MissionTemplate; onClose: () => void }) {
+  const { today, dispatch } = useGame();
+  const [title, setTitle] = useState(m.title);
+  const [start, setStart] = useState(m.startsAt ? formatTime(m.startsAt) : '');
+  const [end, setEnd] = useState(m.endsAt ? formatTime(m.endsAt) : '');
+  const [location, setLocation] = useState(m.location ?? '');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const startIso = timeOnDate(today, start);
+  const endIso = timeOnDate(today, end);
+  const timesOk = !!startIso && !!endIso && endIso > startIso;
+  const valid = title.trim().length > 0 && timesOk && !saving;
+  const save = async () => {
+    if (!startIso || !endIso) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await updateCalendarMission(dispatch, m.id, { title, start: startIso, end: endIso, location });
+      onClose();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : String(e));
+      setSaving(false);
+    }
+  };
+  return (
+    <EditModal visible title="Edit mission" onCancel={onClose} onSave={save} saveDisabled={!valid}>
+      <T muted variant="caption">
+        Changes save to your Google Calendar.
+      </T>
+      <Field label="Title" value={title} onChangeText={setTitle} />
+      <View style={{ flexDirection: 'row', gap: 10 }}>
+        <View style={{ flex: 1 }}>
+          <Field label="Starts" placeholder="9:30 AM" value={start} onChangeText={setStart} />
+        </View>
+        <View style={{ flex: 1 }}>
+          <Field label="Ends" placeholder="10:30 AM" value={end} onChangeText={setEnd} />
+        </View>
+      </View>
+      {!timesOk && start && end ? (
+        <T variant="caption" color={HUD.heat}>
+          {!startIso || !endIso ? 'Use a time like 9:30 AM or 14:00.' : 'The end time must be after the start.'}
+        </T>
+      ) : null}
+      <Field label="Place" placeholder="123 Main St, Chicago" value={location} onChangeText={setLocation} />
+      {saving ? (
+        <T muted variant="caption">
+          Saving to Google Calendar…
+        </T>
+      ) : null}
+      {error ? (
+        <T variant="caption" color={HUD.heat}>
+          {error}
+        </T>
+      ) : null}
+    </EditModal>
   );
 }
 
