@@ -5,7 +5,7 @@ import { addDays, localToday } from '@/data/dates';
 import { computeStats } from '@/data/stats';
 import { withEdits, type HustleEdit } from '@/data/state';
 import { useGame } from '@/data/store';
-import { motivationFor } from '@/game/motivation';
+import { currentMotivation } from '@/game/motivation';
 import { dailyBoard, HUSTLES, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate, type Story } from '@/game/missions';
 import { HEADER_FONT, HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { ConfirmModal } from '@/hud/confirm-modal';
@@ -571,7 +571,7 @@ export default function MissionsScreen() {
   const board = dailyBoard(today, scores).map((m) => withEdits(m, state.hustleEdits));
   const optional = optionalBoard(today, scores).map((m) => withEdits(m, state.hustleEdits));
   const custom = state.missions.filter((m) => m.id.startsWith('custom:') && m.acceptedOn === today);
-  const motivation = motivationFor(today);
+  const motivation = currentMotivation(today);
   const todayLabel = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', {
     weekday: 'long',
     month: 'long',
