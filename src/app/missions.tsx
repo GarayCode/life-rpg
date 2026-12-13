@@ -574,7 +574,7 @@ export default function MissionsScreen() {
   const motivation = currentMotivation(today);
   const todayLabel = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', {
     weekday: 'long',
-    month: 'long',
+    month: 'short',
     day: 'numeric',
     year: 'numeric',
   });
