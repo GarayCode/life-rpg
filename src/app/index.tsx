@@ -100,7 +100,7 @@ export default function HudScreen() {
             <T bold color={HUD.xp}>+{daily.storyBonus} XP</T>
           </View>
         ) : null}
-        <T muted size={12}>Goal is {DAILY_GOAL_XP} XP per stat. Resets at midnight. Tap a stat to see today's missions.</T>
+        <T muted size={12}>{`Goal is ${DAILY_GOAL_XP} XP per stat. Resets at midnight. Tap a stat to see today's missions.`}</T>
       </Panel>
     </Screen>
   );
