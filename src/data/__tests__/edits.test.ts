@@ -68,3 +68,18 @@ describe('editMission', () => {
     expect(s.missions[0].location).toBeUndefined();
   });
 });
+
+describe('uncompleteChapter', () => {
+  it('reverts the chapter and takes back exactly its XP', () => {
+    let s = reducer(INITIAL_STATE, { type: 'addStory', date: D, title: 'Trade', stat: 'money', chapters: ['A', 'B'] });
+    const id = s.stories[0].id;
+    s = reducer(s, { type: 'completeChapter', date: D, storyId: id, chapterId: '1' });
+    expect(s.totalXp).toBeGreaterThan(0);
+    s = reducer(s, { type: 'editStory', storyId: id, title: 'Trade', stat: 'skills', chapters: [{ id: '1', title: 'A' }, { id: '2', title: 'B' }] });
+    s = reducer(s, { type: 'uncompleteChapter', storyId: id, chapterId: '1' });
+    expect(s.stories[0].chapters[0]).toEqual({ id: '1', title: 'A' });
+    expect(s.totalXp).toBe(0);
+    expect(s.statXp.money).toBe(0);
+    expect(s.statXp.skills).toBe(0);
+  });
+});

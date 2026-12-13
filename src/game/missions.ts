@@ -30,7 +30,8 @@ export type Story = {
   title: string;
   stat: StatKey;
   createdOn: string;
-  chapters: { id: string; title: string; doneOn?: string }[];
+  /** `xp`/`stat`: what finishing the chapter paid out, so unmarking it can take exactly that back. */
+  chapters: { id: string; title: string; doneOn?: string; xp?: number; stat?: StatKey }[];
   completedOn?: string;
 };
 
