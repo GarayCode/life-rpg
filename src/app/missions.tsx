@@ -23,6 +23,9 @@ const AVATAR = require('@/assets/images/avatar.jpg');
 /** Player avatar beside TODAY'S MISSIONS: small square with a pink frame. */
 const AVATAR_STYLE = { width: 58, height: 58, borderRadius: 4, borderWidth: 2, borderColor: HUD.pink } as const;
 
+/** Extra space between a section's intro text and its first entry card (on top of the panel gap). */
+const SECTION_INTRO_GAP = 22;
+
 /** Done buttons share one width so the column lines up. */
 const ACTION_WIDTH = 76;
 
@@ -134,7 +137,7 @@ function CalendarHustles() {
   if (!cal.supported) return null;
   return (
     <View style={{ gap: 12 }}>
-      <View style={{ gap: 4, marginBottom: 22 }}>
+      <View style={{ gap: 4, marginBottom: SECTION_INTRO_GAP }}>
       {!cal.configured ? (
         <T muted variant="caption">Add your Google client ID to import today's appointments (see Account).</T>
       ) : cal.connected ? (
@@ -469,9 +472,11 @@ function MyStory() {
   const done = state.stories.filter((s) => s.completedOn);
   return (
     <Panel title="My story" big>
-      <T muted variant="label">
-        Your own long-term goals, split into chapters. {STORY_CHAPTER_XP} XP per chapter, {STORY_COMPLETE_BONUS_XP} XP bonus for finishing.
-      </T>
+      <View style={{ marginBottom: SECTION_INTRO_GAP }}>
+        <T muted variant="label">
+          Your own long-term goals, split into chapters. {STORY_CHAPTER_XP} XP per chapter, {STORY_COMPLETE_BONUS_XP} XP bonus for finishing.
+        </T>
+      </View>
       {active.map((s) => {
         const finished = s.chapters.filter((c) => c.doneOn).length;
         const next = s.chapters.find((c) => !c.doneOn);
@@ -605,7 +610,9 @@ export default function MissionsScreen() {
       <MyStory />
 
       <Panel title="Side jobs" big>
-        <T muted variant="label">Side jobs for extra XP. Increase your skills and reputation.</T>
+        <View style={{ marginBottom: SECTION_INTRO_GAP }}>
+          <T muted variant="label">Side jobs for extra XP. Increase your skills and reputation.</T>
+        </View>
         {optional.map((m) => (
           <MissionRow key={m.id} m={m} optional editable card />
         ))}
