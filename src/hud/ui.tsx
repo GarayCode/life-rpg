@@ -214,7 +214,7 @@ export function T({
 
 export const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: HUD.bg },
-  scroll: { paddingHorizontal: 16, paddingTop: 16, gap: 12, paddingBottom: BottomTabInset + 96, alignItems: 'center' },
+  scroll: { paddingHorizontal: 16, paddingTop: 16, gap: 12, paddingBottom: BottomTabInset + 160, alignItems: 'center' },
   column: { width: '100%', maxWidth: MaxContentWidth, gap: 12 },
   panel: { backgroundColor: HUD.panel, borderColor: HUD.panelEdge, borderWidth: 1, borderRadius: 12, padding: 16, gap: 12 },
   panelTitle: { color: HUD.header, fontFamily: HEADER_FONT, ...TYPE.title, letterSpacing: 1 },
