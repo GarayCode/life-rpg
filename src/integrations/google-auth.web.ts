@@ -38,7 +38,7 @@ function loadGis(): Promise<GoogleGlobal> {
 }
 
 /**
- * Gets a read-only calendar token. `interactive` shows Google's consent popup; otherwise it tries a
+ * Gets a calendar token (read and edit events). `interactive` shows Google's consent popup; otherwise it tries a
  * silent refresh, which only works after the user has granted access once in this browser.
  */
 export async function requestCalendarToken(clientId: string, interactive: boolean): Promise<{ token: string; expiresAt: number }> {
