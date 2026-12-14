@@ -405,19 +405,33 @@ export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
     extras.current.forEach((p) => p.setMap(m));
     // Pins draw on the next frame; lay tags out once they're on the page.
     const frame = requestAnimationFrame(() => requestAnimationFrame(relayout));
-
-    const points = [...items.map((i) => i.at), ...(me ? [me] : []), ...(home ? [home] : [])];
-    if (points.length === 1) {
-      m.panTo(points[0]);
-      m.setZoom(14);
-    } else if (points.length > 1) {
-      const b = new g.LatLngBounds();
-      points.forEach((p) => b.extend(p));
-      m.fitBounds(b, 60);
-      g.event.addListenerOnce(m, 'idle', () => (m.getZoom() ?? 0) > 15 && m.setZoom(15));
-    }
     return () => cancelAnimationFrame(frame);
   }, [items, me, home, ready]);
+
+  // Frame today's stops (plus you and home) whenever that set of places changes, not on every re-render,
+  // so the view doesn't jump while the route loads or after you've panned. Waits briefly so stops that
+  // are still being looked up land in one move instead of several.
+  const points = [...items.map((i) => i.at), ...(me ? [me] : []), ...(home ? [home] : [])];
+  const pointsKey = points.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).sort().join('|');
+  useEffect(() => {
+    const g = gRef.current;
+    const m = map.current;
+    if (!g || !m || !ready || !points.length) return;
+    const t = setTimeout(() => {
+      if (points.length === 1) {
+        m.panTo(points[0]);
+        m.setZoom(15);
+        return;
+      }
+      const b = new g.LatLngBounds();
+      points.forEach((p) => b.extend(p));
+      m.fitBounds(b, { top: 50, bottom: 50, left: 50, right: 50 });
+      // Stops a block apart shouldn't zoom in to street level.
+      g.event.addListenerOnce(m, 'idle', () => (m.getZoom() ?? 0) > 16 && m.setZoom(16));
+    }, 350);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pointsKey, ready]);
 
   useEffect(() => {
     if (!ready) return;
