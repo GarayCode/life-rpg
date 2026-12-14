@@ -8,28 +8,21 @@ import { GOOGLE_MAPS_KEY, loadGoogleMaps } from './google-maps';
  */
 export type LatLng = { lat: number; lng: number };
 
-/** v3: lookups moved from OpenStreetMap to Google, so older misses get another try. */
+/** v3: lookups moved to Google, so older misses get another try. */
 const CACHE_KEY = 'life-rpg/geocode/v3';
 /** Misses are retried after a day, in case the lookup service or the address improves. */
 const MISS_TTL_MS = 86_400_000;
 /** Spaces lookups a little, well inside Google's per-second limit. */
 const MIN_GAP_MS = 200;
-/** Place names still come from OpenStreetMap's Nominatim, which allows one request a second. */
-const NAME_GAP_MS = 1100;
 
 /** Google's terms allow keeping looked-up coordinates for up to 30 days, so hits are refreshed after that. */
 const HIT_TTL_MS = 30 * 86_400_000;
 
 type Cache = Record<string, (LatLng & { at?: number }) | { miss: number }>;
-const NAME_CACHE_KEY = 'life-rpg/place-names/v1';
-/** `name: null` means the spot has no name; retried after a day like a geocode miss. */
-type NameCache = Record<string, { name: string | null; at: number }>;
 
 export type GeocoderDeps = {
   /** One lookup: the best match for the text, or null. */
   search: (q: string) => Promise<LatLng | null>;
-  /** For place names (OpenStreetMap reverse lookup). */
-  fetch: typeof fetch;
   storage: Pick<Storage, 'getItem' | 'setItem'> | null;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
@@ -51,7 +44,6 @@ async function googleSearch(q: string): Promise<LatLng | null> {
 
 const defaultDeps = (): GeocoderDeps => ({
   search: googleSearch,
-  fetch: (...a) => fetch(...a),
   storage: typeof localStorage === 'undefined' ? null : localStorage,
   now: () => Date.now(),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -112,12 +104,8 @@ export function shortAddress(q: string): string {
 
 export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
   let cache: Cache = {};
-  let names: NameCache = {};
   try {
     cache = JSON.parse(deps.storage?.getItem(CACHE_KEY) ?? '{}') ?? {};
-  } catch {}
-  try {
-    names = JSON.parse(deps.storage?.getItem(NAME_CACHE_KEY) ?? '{}') ?? {};
   } catch {}
   let last = 0;
   let queue: Promise<unknown> = Promise.resolve();
@@ -128,14 +116,8 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
     } catch {}
   };
 
-  const persistNames = () => {
-    try {
-      deps.storage?.setItem(NAME_CACHE_KEY, JSON.stringify(names));
-    } catch {}
-  };
-
-  async function throttle(gap = MIN_GAP_MS) {
-    const wait = last + gap - deps.now();
+  async function throttle() {
+    const wait = last + MIN_GAP_MS - deps.now();
     if (wait > 0) await deps.sleep(wait);
     last = deps.now();
   }
@@ -174,44 +156,9 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
     return job;
   }
 
-  /** Name of the building or business at a point (OpenStreetMap reverse lookup), or null when it has none. */
-  async function reverseName(at: LatLng): Promise<string | null> {
-    await throttle(NAME_GAP_MS);
-    const params = new URLSearchParams({ lat: String(at.lat), lon: String(at.lng), format: 'jsonv2', zoom: '18' });
-    const res = await deps.fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, { headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error(`Geocoder error ${res.status}`);
-    const hit = (await res.json()) as { name?: string | null };
-    const name = hit.name?.trim();
-    return name ? name : null;
-  }
-
-  /**
-   * Short label for a place: the venue named in the text, else the name of the business at that spot,
-   * else the street address. Name lookups keep to 1 request a second and are cached.
-   */
-  function placeName(query: string, at: LatLng): Promise<string> {
-    const fromText = venueFromText(query);
-    if (fromText) return Promise.resolve(fromText);
-    const fallback = shortAddress(query);
-    const key = normalise(query);
-    const cached = () => {
-      const c = names[key];
-      if (!c) return undefined;
-      if (c.name !== null) return c.name;
-      return deps.now() - c.at < MISS_TTL_MS ? fallback : undefined;
-    };
-    const now = cached();
-    if (now !== undefined) return Promise.resolve(now);
-    const job = queue.then(async () => {
-      const again = cached();
-      if (again !== undefined) return again;
-      const name = await reverseName(at).catch(() => null);
-      names[key] = { name, at: deps.now() };
-      persistNames();
-      return name ?? fallback;
-    });
-    queue = job.catch(() => undefined);
-    return job;
+  /** Short label for a place: the venue named in the text, else the street address. */
+  async function placeName(query: string): Promise<string> {
+    return venueFromText(query) ?? shortAddress(query);
   }
 
   return { geocode, placeName };

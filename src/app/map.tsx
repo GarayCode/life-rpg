@@ -46,7 +46,7 @@ export default function MapScreen() {
       const at = coords[item.location];
       if (!at || item.location in places) continue;
       geocoder
-        .placeName(item.location, at)
+        .placeName(item.location)
         .then((name) => live && setPlaces((p) => ({ ...p, [item.location]: name })))
         .catch(() => undefined);
     }
@@ -241,7 +241,6 @@ export default function MapScreen() {
             </View>
           );
         })}
-        <T muted variant="micro">Place names: © OpenStreetMap contributors.</T>
       </Panel>
     </Screen>
   );
