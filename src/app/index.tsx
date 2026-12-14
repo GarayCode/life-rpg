@@ -4,7 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { DAILY_GOAL_XP } from '@/data/daily';
 import { useGame } from '@/data/store';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
-import { Bar, Panel, Screen, T } from '@/hud/ui';
+import { Bar, Panel, Screen, styles, T } from '@/hud/ui';
 
 const STATS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
@@ -58,7 +58,9 @@ export default function HudScreen() {
         </Panel>
       </Pressable>
 
-      <Panel title="Today's Stats">
+      <Panel>
+        {/* Same header size as TODAY'S MISSIONS. */}
+        <Text style={[styles.panelTitle, { fontSize: 27, lineHeight: 34 }]}>{"TODAY'S STATS"}</Text>
         {STATS.map((key) => {
           const { xp, goal, missions } = daily[key];
           const color = HUD[key];
