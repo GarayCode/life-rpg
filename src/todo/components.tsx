@@ -167,6 +167,47 @@ export function FocusStar({ m }: { m: Mission }) {
   );
 }
 
+/** White microphone silhouette, drawn with plain views so it needs no icon font. */
+function MicIcon({ color = '#FFFFFF' }: { color?: string }) {
+  return (
+    <View style={{ width: 16, height: 20, alignItems: 'center' }}>
+      <View style={{ width: 8, height: 12, borderRadius: 4, backgroundColor: color }} />
+      <View
+        style={{
+          position: 'absolute',
+          top: 6,
+          width: 14,
+          height: 9,
+          borderWidth: 2,
+          borderTopWidth: 0,
+          borderColor: color,
+          borderBottomLeftRadius: 7,
+          borderBottomRightRadius: 7,
+        }}
+      />
+      <View style={{ width: 2, height: 3, marginTop: 3, backgroundColor: color }} />
+      <View style={{ width: 8, height: 2, borderRadius: 1, backgroundColor: color }} />
+    </View>
+  );
+}
+
+/** Solid pink mic button; shows a white stop square while listening. */
+function MicButton({ listening, onPress }: { listening: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={listening ? 'Stop voice input' : 'Voice input'}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.button,
+        styles.buttonSmall,
+        { borderColor: HUD.pink, backgroundColor: HUD.pink, opacity: pressed ? 0.6 : 1, justifyContent: 'center', minWidth: 48 },
+      ]}>
+      {listening ? <View style={{ width: 12, height: 12, borderRadius: 2, backgroundColor: '#FFFFFF' }} /> : <MicIcon />}
+    </Pressable>
+  );
+}
+
 /** "gym tomorrow 6am !high" → a mission. Repeats become routines. */
 export function QuickAddPanel() {
   const { today, dispatch } = useGame();
@@ -229,7 +270,7 @@ export function QuickAddPanel() {
     <Panel title="Quick add">
       <View style={[styles.row, { alignItems: 'flex-end' }]}>
         <Field label="Type it like you'd say it" placeholder="gym tomorrow 6am !high" value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done" />
-        {canSpeak ? <Button small label={listening ? '■ Stop' : '🎤'} color={listening ? HUD.health : HUD.action} onPress={toggleMic} /> : null}
+        {canSpeak ? <MicButton listening={listening} onPress={toggleMic} /> : null}
         <Button small label="Add" color={HUD.pink} filled onPress={add} />
       </View>
       {listening ? (
