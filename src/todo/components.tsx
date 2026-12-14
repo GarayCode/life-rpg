@@ -298,7 +298,7 @@ export function QuickAddPanel() {
     setText('');
   };
   return (
-    <Panel title="Quick add">
+    <Panel title="Quick add or task">
       <View style={[styles.row, { alignItems: 'flex-end' }]}>
         <Field label="Type it like you'd say it" placeholder="gym tomorrow 6am !high" value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done" />
         {canSpeak ? <MicButton listening={listening} onPress={toggleMic} /> : null}
