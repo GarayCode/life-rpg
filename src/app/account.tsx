@@ -30,9 +30,10 @@ function SignIn() {
       <SectionIntro>Sign in to sync your progress across devices.</SectionIntro>
       <Field label="Email" value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" autoComplete="email" />
       <Button
-        label="Email me a sign-in link"
+        label="Email Me a Sign-In Link"
         color={HUD.pink}
         filled
+        width="auto"
         onPress={async () => {
           setStatus('Sending…');
           const { error } = await client.auth.signInWithOtp({ email: email.trim() });
