@@ -1,18 +1,19 @@
 import type { ReactNode } from 'react';
-import { Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, useWindowDimensions, View, type DimensionValue, type TextInputProps } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type DimensionValue, type TextInputProps } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { BottomTabInset, MaxContentWidth, webTopInset } from '@/constants/theme';
+import { TopNav } from '@/components/top-nav';
+import { BottomTabInset, MaxContentWidth } from '@/constants/theme';
 
 import { HEADER_FONT, HUD } from './palette';
 import { MAX_FONT_SCALE, TAP_TARGET, TYPE, type TypeVariant } from './type';
 
 export function Screen({ children, gap }: { children: ReactNode; /** Space between panels; default 12. */ gap?: number }) {
-  const { width } = useWindowDimensions();
   return (
     <View style={styles.root}>
       <SafeAreaView style={{ flex: 1 }} edges={['top']}>
-        <ScrollView contentContainerStyle={[styles.scroll, Platform.OS === 'web' && { paddingTop: webTopInset(width) }]}>
+        <ScrollView contentContainerStyle={styles.scroll}>
+          <TopNav />
           <View style={[styles.column, gap !== undefined ? { gap } : null]}>{children}</View>
         </ScrollView>
       </SafeAreaView>
@@ -130,7 +131,7 @@ export function T({
 
 export const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: HUD.bg },
-  scroll: { paddingHorizontal: 16, paddingTop: 16, paddingBottom: BottomTabInset + 96, alignItems: 'center' },
+  scroll: { paddingHorizontal: 16, paddingTop: 16, gap: 12, paddingBottom: BottomTabInset + 96, alignItems: 'center' },
   column: { width: '100%', maxWidth: MaxContentWidth, gap: 12 },
   panel: { backgroundColor: HUD.panel, borderColor: HUD.panelEdge, borderWidth: 1, borderRadius: 12, padding: 16, gap: 12 },
   panelTitle: { color: HUD.header, fontFamily: HEADER_FONT, ...TYPE.title, letterSpacing: 1 },
