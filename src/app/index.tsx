@@ -73,8 +73,8 @@ export default function HudScreen() {
               style={{ gap: 6, paddingVertical: 4 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <T bold>{STAT_LABELS[key]}</T>
-                <T bold color={done ? HUD.success : color}>
-                  {xp} / {goal} XP{done ? ' ✓' : ''}
+                <T bold>
+                  {xp} / {goal} XP{done ? <Text style={{ color: HUD.success }}> ✓</Text> : null}
                 </T>
               </View>
               <Bar value={xp / goal} color={color} />
