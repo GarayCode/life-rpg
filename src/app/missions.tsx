@@ -8,6 +8,8 @@ import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
 import { formatTime } from '@/integrations/google-calendar';
 import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
+import { FocusPanel, FocusStar, QuickAddPanel, RoutinesPanel, sortTodos, TodoDetails, todoMeta, UpcomingPanel } from '@/todo/components';
+import { routineStreak } from '@/todo/recurrence';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
@@ -16,18 +18,24 @@ const ACTION_WIDTH = 84;
 
 function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?: boolean; removable?: boolean }) {
   const { state, today, dispatch } = useGame();
+  const [open, setOpen] = useState(false);
   const taken = state.missions.find((x) => x.id === m.id && x.acceptedOn === today);
+  const routine = taken?.recurId ? state.routines.find((r) => r.id === taken.recurId) : undefined;
+  const meta = taken ? todoMeta(taken, routine ? routineStreak(routine, state.missions, today).current : undefined) : '';
+  const editable = taken?.status === 'active';
   return (
+    <View>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
       <StatIcon stat={m.stat} />
-      <View style={{ flex: 1 }}>
+      <Pressable style={{ flex: 1 }} disabled={!editable} onPress={() => setOpen((o) => !o)} accessibilityHint="Show priority, time, reminder and checklist">
         <T bold>{m.title}</T>
         <T muted size={12}>
           {m.startsAt ? `${formatTime(m.startsAt)} · Calendar · ` : ''}
           {STAT_LABELS[m.stat]} · {m.xp} XP
           {m.location ? ` · ${m.location}` : ''}
         </T>
-      </View>
+      </Pressable>
+      {taken ? <FocusStar m={taken} /> : null}
       {removable && taken?.status !== 'completed' ? (
         <Button small label="Remove" color={HUD.muted} onPress={() => dispatch({ type: 'dismissHustle', date: today, id: m.id })} />
       ) : null}
@@ -42,6 +50,16 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
           </T>
         </View>
       )}
+    </View>
+    {meta || editable ? (
+      <Pressable disabled={!editable} onPress={() => setOpen((o) => !o)} style={{ paddingLeft: 42, marginTop: -4, paddingBottom: 4 }}>
+        <T size={12} color={HUD.header}>
+          {meta}
+          {editable ? `${meta ? ' · ' : ''}${open ? 'Hide details ▴' : 'Details ▾'}` : ''}
+        </T>
+      </Pressable>
+    ) : null}
+    {open && editable && taken ? <TodoDetails m={taken} /> : null}
     </View>
   );
 }
@@ -241,11 +259,15 @@ export default function MissionsScreen() {
   };
   const board = dailyBoard(today, scores);
   const optional = optionalBoard(today, scores);
-  const history = state.missions.filter((m) => m.acceptedOn !== today).slice(-10).reverse();
-  const custom = state.missions.filter((m) => m.id.startsWith('custom:') && m.acceptedOn === today);
+  const history = state.missions.filter((m) => m.acceptedOn < today).slice(-10).reverse();
+  const custom = sortTodos(state.missions.filter((m) => (m.id.startsWith('custom:') || m.recurId) && m.acceptedOn === today));
 
   return (
     <Screen>
+      <QuickAddPanel />
+
+      <FocusPanel renderRow={(m) => <MissionRow m={m} removable />} />
+
       <Panel title="Today's hustles">
         <Text style={{ color: HUD.muted, fontSize: 13, fontWeight: '500' }}>
           Your appointments, plus picks for your weakest stat.{' '}
@@ -263,6 +285,10 @@ export default function MissionsScreen() {
         <AddHustle />
       </Panel>
 
+      <RoutinesPanel />
+
+      <UpcomingPanel />
+
       <MyStory />
 
       <Panel title="Side jobs">
@@ -279,6 +305,7 @@ export default function MissionsScreen() {
             <T size={13}>
               {m.acceptedOn} · {m.title}
               {m.optional ? ' (optional)' : ''}
+              {m.carried ? ` (carried ×${m.carried})` : ''}
             </T>
             <T size={13} color={m.status === 'completed' ? HUD.success : m.status === 'failed' ? HUD.heat : HUD.muted}>
               {m.status}
