@@ -2,6 +2,7 @@ import { Anton_400Regular, useFonts } from '@expo-google-fonts/anton';
 import { DarkTheme, ThemeProvider } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
@@ -17,12 +18,14 @@ export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({ Anton_400Regular });
   if (!fontsLoaded && !fontError) return null;
   return (
-    <ThemeProvider value={theme}>
-      <GameProvider>
-        <StatusBar style="light" />
-        <AnimatedSplashOverlay />
-        <AppTabs />
-      </GameProvider>
-    </ThemeProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <ThemeProvider value={theme}>
+        <GameProvider>
+          <StatusBar style="light" />
+          <AnimatedSplashOverlay />
+          <AppTabs />
+        </GameProvider>
+      </ThemeProvider>
+    </GestureHandlerRootView>
   );
 }
