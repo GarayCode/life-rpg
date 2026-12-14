@@ -138,7 +138,7 @@ export function reducer(state: GameState, action: Action): GameState {
       const xp = Math.round(target.xp * xpMultiplier(computeHeat(state.heatEvents, action.date)));
       return {
         ...state,
-        missions: state.missions.map((m) => (m === target ? { ...m, status: 'completed' } : m)),
+        missions: state.missions.map((m) => (m === target ? { ...m, status: 'completed', earnedXp: xp } : m)),
         totalXp: state.totalXp + xp,
         statXp: { ...state.statXp, [target.stat]: (state.statXp[target.stat] ?? 0) + xp },
       };
