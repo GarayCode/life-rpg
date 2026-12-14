@@ -312,7 +312,7 @@ function AddSideJob() {
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button label="+ SIDE JOB" color={HUD.pink} filled width="50%" onPress={() => setOpen(true)} />
+      <Button label="+ Side Job" color={HUD.pink} filled width="50%" onPress={() => setOpen(true)} />
       {open ? <SideJobModal onClose={() => setOpen(false)} /> : null}
     </>
   );
