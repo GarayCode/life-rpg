@@ -35,6 +35,8 @@ export type Story = {
   /** `xp`/`stat`: what finishing the chapter paid out, so unmarking it can take exactly that back. */
   chapters: { id: string; title: string; doneOn?: string; xp?: number; stat?: StatKey }[];
   completedOn?: string;
+  /** Chapters hidden on the Missions screen; remembered across visits. */
+  collapsed?: boolean;
 };
 
 export const STORY_CHAPTER_XP = 100;
