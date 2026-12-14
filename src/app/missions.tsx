@@ -8,7 +8,7 @@ import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
 import { formatTime } from '@/integrations/google-calendar';
 import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
-import { FocusStar, RoutinesPanel, sortTodos, TodoDetails, todoMeta, UpcomingPanel } from '@/todo/components';
+import { FocusStar, RoutinesPanel, sortTodos, TodoDetails, todoMeta } from '@/todo/components';
 import { routineStreak } from '@/todo/recurrence';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
@@ -282,8 +282,6 @@ export default function MissionsScreen() {
       </Panel>
 
       <RoutinesPanel />
-
-      <UpcomingPanel />
 
       <MyStory />
 

@@ -2,6 +2,7 @@ import type { Session } from '@supabase/supabase-js';
 import { useEffect, useState } from 'react';
 
 import { useGame } from '@/data/store';
+import { AutoCarryPanel } from '@/todo/components';
 import { HUD } from '@/hud/palette';
 import { Button, Field, Panel, Screen, T } from '@/hud/ui';
 import { disconnectCalendar, syncCalendar, useCalendar } from '@/integrations/use-calendar';
@@ -117,6 +118,7 @@ export default function AccountScreen() {
       )}
       <HomePanel />
       <GoogleCalendarPanel />
+      <AutoCarryPanel />
       <Panel title="Data">
         <T muted size={13}>Clears everything logged on this device.</T>
         <Button label="Reset local data" color={HUD.heat} onPress={() => dispatch({ type: 'reset' })} />

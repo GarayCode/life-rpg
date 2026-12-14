@@ -334,33 +334,17 @@ export function RoutinesPanel() {
   );
 }
 
-/** To-dos scheduled for later days. */
-export function UpcomingPanel() {
-  const { state, today, dispatch } = useGame();
-  const upcoming = state.missions
-    .filter((m) => m.acceptedOn > today && m.status === 'active')
-    .sort((a, b) => a.acceptedOn.localeCompare(b.acceptedOn) || (a.dueTime ?? '99').localeCompare(b.dueTime ?? '99'));
+/** Profile setting: whether your own unfinished to-dos roll over to the next day. */
+export function AutoCarryPanel() {
+  const { state, dispatch } = useGame();
   return (
-    <Panel title="Upcoming">
-      {upcoming.length === 0 ? <T muted size={13}>Nothing scheduled. Try Quick add with a day, like "call mom friday".</T> : null}
-      {upcoming.map((m) => (
-        <View key={`${m.id}@${m.acceptedOn}`} style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-          <StatIcon stat={m.stat} />
-          <View style={{ flex: 1 }}>
-            <T bold>{m.title}</T>
-            <T muted size={12}>
-              {[formatDay(m.acceptedOn, today), todoMeta(m), `${m.xp} XP`].filter(Boolean).join(' · ')}
-            </T>
-          </View>
-          <Button small label="Remove" color={HUD.muted} onPress={() => dispatch({ type: 'removeTodo', on: m.acceptedOn, id: m.id })} />
-        </View>
-      ))}
-      <View style={{ flexDirection: 'row', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
-        <T muted size={12}>
-          Auto-carry is {state.autoCarry ? 'on: unfinished to-dos you added move to the next day.' : 'off: unfinished to-dos fail at midnight.'}
-        </T>
-        <TextLink label={state.autoCarry ? 'Turn off' : 'Turn on'} onPress={() => dispatch({ type: 'setAutoCarry', on: !state.autoCarry })} />
-      </View>
+    <Panel title="Unfinished missions">
+      <T muted size={13}>
+        {state.autoCarry
+          ? 'Auto-carry is on: missions you added yourself that you don\'t finish move to the next day.'
+          : 'Auto-carry is off: missions you added yourself fail at midnight if unfinished.'}
+      </T>
+      <TextLink label={state.autoCarry ? 'Turn off auto-carry' : 'Turn on auto-carry'} onPress={() => dispatch({ type: 'setAutoCarry', on: !state.autoCarry })} />
     </Panel>
   );
 }
