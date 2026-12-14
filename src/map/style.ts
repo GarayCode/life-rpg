@@ -5,15 +5,15 @@
 export const CITY = {
   land: '#1A1830',
   water: '#0E5A6B',
-  park: '#163A35',
+  park: '#1F5A43',
   building: '#24213F',
-  minorRoad: '#38345A',
-  majorRoad: '#5C5585',
-  highway: '#A79BD0',
+  minorRoad: '#2E2A4C',
+  majorRoad: '#484272',
+  highway: '#7468A8',
   rail: '#3E3960',
   boundary: '#4A4470',
-  label: '#C8C1E6',
-  labelHalo: '#110F22',
+  label: '#EAE6FA',
+  labelHalo: '#0B0918',
 } as const;
 
 type Styler = Record<string, string | number>;
