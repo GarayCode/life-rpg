@@ -30,9 +30,6 @@ export default function AppTabs() {
           <TabTrigger name="map" href="/map" asChild>
             <TabButton>Map</TabButton>
           </TabTrigger>
-          <TabTrigger name="log" href="/log" asChild>
-            <TabButton>Log</TabButton>
-          </TabTrigger>
           <TabTrigger name="account" href="/account" asChild>
             <TabButton>Account</TabButton>
           </TabTrigger>

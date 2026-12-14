@@ -75,7 +75,7 @@ export default function HudScreen() {
               <Bar value={(score ?? 0) / 100} color={color} />
               {expanded ? (
                 <View style={{ gap: 6, paddingLeft: 8, paddingTop: 4 }}>
-                  {subs.length === 0 ? <T muted size={13}>Log something to start this stat.</T> : null}
+                  {subs.length === 0 ? <T muted size={13}>No data yet for this stat.</T> : null}
                   {subs.map((s) => (
                     <View key={s.key} style={{ gap: 3 }}>
                       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
