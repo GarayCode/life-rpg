@@ -5,7 +5,7 @@ import { useGame } from '@/data/store';
 import { rankLevel, xpForRank } from '@/engine/rank';
 import { mapItems } from '@/map/items';
 import { useWeather } from '@/weather/use-weather';
-import { describe, weatherParts } from '@/weather/weather';
+import { describe, weatherParts, type WeatherTone } from '@/weather/weather';
 
 import { HEADER_FONT, HUD } from './palette';
 import { Button, T } from './ui';
@@ -38,7 +38,18 @@ const gradientFade = (
     : { experimental_backgroundImage: 'linear-gradient(transparent, rgba(11,13,18,0.85))' }
 ) as object;
 
-const anton =(size: number, color: string = HUD.text) => ({
+/** Headline colour by weather: blue for rain, orange for heat, light blue for freezing, and so on. */
+const TONE_COLOR: Record<WeatherTone, string> = {
+  storm: HUD.reputation,
+  wet: HUD.skills,
+  snow: '#E6F4FF',
+  hot: HUD.heat,
+  freezing: '#9FE3FF',
+  fog: HUD.muted,
+  dry: HUD.header,
+};
+
+const anton = (size: number, color: string = HUD.text) => ({
   fontFamily: HEADER_FONT,
   fontSize: size,
   lineHeight: Math.round(size * 1.15),
@@ -115,7 +126,7 @@ export function StatusCard() {
                     {f.high}° / {f.low}°{'  '}
                     <Text style={{ color: HUD.skills, fontWeight: '700' }}>💧 {f.rainChance}%</Text>
                   </T>
-                  <T size={13} bold color={HUD.header}>
+                  <T size={13} bold color={parts ? TONE_COLOR[parts.tone] : HUD.header}>
                     {parts?.headline.toUpperCase()}
                   </T>
                 </View>

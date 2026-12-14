@@ -44,15 +44,20 @@ suite('weather', () => {
   it('says when rain now will ease', () => {
     const h = hourly(0, 5).map((_, i) => (i < 15 ? 80 : 5));
     const f = parseForecast(raw({ code: 61, hourly: h }));
-    expect(weatherParts(f, 1).headline).toBe('Raining now');
+    expect(weatherParts(f, 1)).toMatchObject({ headline: 'Raining now', tone: 'wet' });
+    expect(weatherParts(parseForecast(raw({ code: 95 })), 0)).toMatchObject({ headline: 'Storms now', tone: 'storm' });
+    expect(weatherParts(parseForecast(raw({ code: 73 })), 0)).toMatchObject({ headline: 'Snowing now', tone: 'snow' });
     expect(weatherTip(f, 1)).toBe('Raining now. Easing around 3 PM. Push outdoor stops later if you can.');
   });
 
   it('covers dry, hot and cold days', () => {
     const f: Forecast = parseForecast(raw());
     expect(weatherTip(f, 1)).toBe('Dry all day. Good day to run your stops.');
-    expect(weatherTip(parseForecast(raw({ max: 94 })), 0)).toBe('Hot, up to 94°.');
-    expect(weatherTip(parseForecast(raw({ min: 18 })), 1)).toBe('Cold, down to 18°. Layer up for your stops.');
+    expect(weatherTip(parseForecast(raw({ max: 94 })), 0)).toBe('Hot, high 94°.');
+    expect(weatherParts(parseForecast(raw({ max: 94 })), 0).tone).toBe('hot');
+    expect(weatherParts(parseForecast(raw({ min: 18 })), 0).tone).toBe('freezing');
+    expect(weatherParts(f, 0).tone).toBe('dry');
+    expect(weatherTip(parseForecast(raw({ min: 18 })), 1)).toBe('Freezing, low 18°. Layer up for your stops.');
   });
 
   it('throws on a failed request', async () => {
