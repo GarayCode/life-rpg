@@ -111,7 +111,7 @@ export default function MapScreen() {
               </View>
             ))}
           </View>
-          <Button small label="Show my location" color={HUD.pink} onPress={locateMe} />
+          <Button label="Show My Location" color={HUD.pink} filled onPress={locateMe} />
         </View>
         {meError ? (
           <T variant="caption" color={HUD.heat}>
