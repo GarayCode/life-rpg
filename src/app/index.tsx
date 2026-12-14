@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { useGame } from '@/data/store';
+import { QuickAddPanel } from '@/todo/components';
 import { HUD, STAT_LABELS, SUB_LABELS, type StatKey } from '@/hud/palette';
 import { Bar, Panel, Screen, T } from '@/hud/ui';
 
@@ -18,6 +19,8 @@ export default function HudScreen() {
 
   return (
     <Screen>
+      <QuickAddPanel />
+
       <Panel>
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
           <View>
