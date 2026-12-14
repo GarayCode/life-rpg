@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import { View, type LayoutChangeEvent } from 'react-native';
 import { GestureDetector, usePanGesture } from 'react-native-gesture-handler';
 import Animated, { useAnimatedStyle, useSharedValue, withTiming, type SharedValue } from 'react-native-reanimated';
@@ -38,10 +38,24 @@ export function ReorderList<T>({
   const heights = useSharedValue<number[]>([]);
   const active = useSharedValue(-1);
   const dragY = useSharedValue(0);
+  // Heights are kept per row key, so they follow a row when the order changes.
+  const byKey = useRef(new Map<string, number>());
+  const keys = items.map(keyOf);
+  const order = keys.join('\n');
+  const sync = () => {
+    heights.value = order.split('\n').map((k) => byKey.current.get(k) ?? 0);
+  };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(sync, [order]);
+  const report = (key: string, h: number) => {
+    if (byKey.current.get(key) === h) return;
+    byKey.current.set(key, h);
+    sync();
+  };
   return (
     <View style={{ gap }}>
       {items.map((item, i) => (
-        <ReorderRow key={keyOf(item, i)} index={i} count={items.length} gap={gap} heights={heights} active={active} dragY={dragY} onMove={onMove}>
+        <ReorderRow key={keys[i]} rowKey={keys[i]} report={report} index={i} count={items.length} gap={gap} heights={heights} active={active} dragY={dragY} onMove={onMove}>
           {renderItem(item, i)}
         </ReorderRow>
       ))}
@@ -68,6 +82,8 @@ function targetIndex(heights: number[], count: number, a: number, dy: number, ga
 }
 
 function ReorderRow({
+  rowKey,
+  report,
   index,
   count,
   gap,
@@ -77,6 +93,8 @@ function ReorderRow({
   onMove,
   children,
 }: {
+  rowKey: string;
+  report: (key: string, height: number) => void;
   index: number;
   count: number;
   gap: number;
@@ -86,12 +104,7 @@ function ReorderRow({
   onMove: (from: number, to: number) => void;
   children: ReactNode;
 }) {
-  const onLayout = (e: LayoutChangeEvent) => {
-    const h = e.nativeEvent.layout.height;
-    const next = [...heights.value];
-    next[index] = h;
-    heights.value = next;
-  };
+  const onLayout = (e: LayoutChangeEvent) => report(rowKey, e.nativeEvent.layout.height);
   const drop = (from: number, to: number) => {
     onMove(from, to);
     // Clear the drag after React has put the rows in their new order, so nothing jumps back.
