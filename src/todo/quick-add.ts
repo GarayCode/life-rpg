@@ -30,6 +30,37 @@ const STAT_WORDS: Record<StatKey, RegExp> = {
   reputation: /\b(call|meet|text|email|friend|friends|mom|dad|family|date|party|birthday|crew|volunteer|help|thank|team|lunch with|dinner with)\b/i,
 };
 
+const NUMBER_WORDS: Record<string, number> = {
+  one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, eleven: 11, twelve: 12,
+  fifteen: 15, twenty: 20, thirty: 30, forty: 40, 'forty-five': 45, sixty: 60,
+};
+
+/**
+ * Rewrites how people say things (dictation output) into the typed shorthand the parser reads:
+ * "6 p.m." → "6pm", "six o'clock" → "at 6", "high priority" → "!high", "half past 7" → "7:30", "an hour" → "1 h".
+ */
+export function normalizeSpoken(input: string): string {
+  let t = ` ${input} `;
+  t = t.replace(/\b(fifteen|twenty|thirty|forty-five|forty|sixty|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)\b/gi, (w) => String(NUMBER_WORDS[w.toLowerCase()]));
+  t = t.replace(/\b([ap])\.\s?m\.?/gi, '$1m');
+  t = t.replace(/\b(\d{1,2})\s+(\d{2})\s*([ap]m)\b/gi, '$1:$2$3');
+  t = t.replace(/\bhalf past (\d{1,2})\b/gi, '$1:30');
+  t = t.replace(/\bquarter past (\d{1,2})\b/gi, '$1:15');
+  t = t.replace(/\b(\d{1,2}) o'?clock\b/gi, 'at $1');
+  t = t.replace(/\bat at\b/gi, 'at');
+  t = t.replace(/\b(?:an|one) hour\b/gi, '1 h');
+  t = t.replace(/\b(?:with |as )?(?:a )?(high|top|medium|med|low) priority\b/gi, (_, p: string) => `!${p.toLowerCase() === 'top' ? 'high' : p.toLowerCase().slice(0, 3) === 'med' ? 'med' : p.toLowerCase()}`);
+  t = t.replace(/\bpriority (high|medium|low)\b/gi, (_, p: string) => `!${p.toLowerCase().slice(0, 3) === 'med' ? 'med' : p.toLowerCase()}`);
+  t = t.replace(/\b(?:it'?s |it is )?(?:really |very )?important\b/gi, '!high');
+  t = t.replace(/\bevery week ?day\b/gi, 'every weekday');
+  t = t.replace(/\bevery other day\b/gi, 'every 2 days');
+  t = t.replace(/\b(?:a|the) day after tomorrow\b/gi, 'in 2 days');
+  t = t.replace(/\b(?:for |in )?(money|health|skills|reputation) stat\b/gi, '#$1');
+  t = t.replace(/\b(?:with )?(?:a )?(?:checklist|list) of\b/gi, ':');
+  t = t.replace(/\s+:/g, ':');
+  return t.trim();
+}
+
 const pad = (n: number) => String(n).padStart(2, '0');
 
 /** Next date on `day` (0 = Sunday), today included unless `strictlyAfter`. */
@@ -57,7 +88,7 @@ function to24(h: number, m: number, ampm?: string): string | undefined {
  * a stat (#money, or guessed from words like gym/pay/study/call) and a checklist after ": " (milk, eggs).
  */
 export function parseQuickAdd(input: string, today: string): QuickAdd | null {
-  let text = ` ${input.trim()} `;
+  let text = ` ${normalizeSpoken(input.trim())} `;
   if (!text.trim()) return null;
   const take = (re: RegExp) => {
     const m = text.match(re);
