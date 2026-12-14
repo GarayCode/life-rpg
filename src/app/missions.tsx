@@ -526,11 +526,16 @@ function MyStory() {
           </View>
         );
       })}
-      {done.map((s) => (
-        <T key={s.id} variant="label" color={HUD[s.stat]}>
-          ★ {s.title} · finished {s.completedOn}
-        </T>
-      ))}
+      {done.length ? (
+        // Finished stories sit as a tight list rather than spaced like cards.
+        <View style={{ gap: 2 }}>
+          {done.map((s) => (
+            <T key={s.id} variant="label" color={HUD[s.stat]}>
+              ★ {s.title} · finished {s.completedOn}
+            </T>
+          ))}
+        </View>
+      ) : null}
       <ConfirmModal
         visible={!!removingStory}
         title="Remove?"
