@@ -99,9 +99,16 @@ export default function MapScreen() {
               </View>
             ))}
           </View>
-          <View style={[styles.row, { gap: 8 }]}>
-            <Button small label="Show my location" color={HUD.text} onPress={locateMe} />
-            {placed.some((p) => !p.done) ? <Button small label="Route in Google Maps" color={HUD.pink} onPress={openInGoogleMaps} /> : null}
+          {/* One row that shrinks to fit a phone: labels wrap inside the buttons instead of running off the edge. */}
+          <View style={{ flexDirection: 'row', gap: 8, flexShrink: 1, maxWidth: '100%' }}>
+            <View style={{ flexShrink: 1 }}>
+              <Button small label="Show my location" color={HUD.text} onPress={locateMe} />
+            </View>
+            {placed.some((p) => !p.done) ? (
+              <View style={{ flexShrink: 1 }}>
+                <Button small label="Route in Google Maps" color={HUD.pink} filled onPress={openInGoogleMaps} />
+              </View>
+            ) : null}
           </View>
         </View>
         {meError ? (
