@@ -1,5 +1,5 @@
 import { Link, usePathname } from 'expo-router';
-import { Image, Pressable, StyleSheet, useWindowDimensions } from 'react-native';
+import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 
 import { MaxContentWidth, Spacing } from '@/constants/theme';
 
@@ -24,12 +24,6 @@ export function TopNav() {
 
   return (
     <ThemedView type="backgroundElement" style={[styles.inner, narrow && styles.innerNarrow]}>
-      <Image
-        source={require('@/assets/images/logo-neon.png')}
-        accessibilityLabel="GTA IRL"
-        style={[styles.brandLogo, narrow && { display: 'none' }]}
-        resizeMode="contain"
-      />
       {ITEMS.map(({ href, label }) => {
         const focused = href === '/' ? pathname === '/' : pathname.startsWith(href);
         return (
@@ -38,7 +32,7 @@ export function TopNav() {
               <ThemedView
                 type={focused ? 'backgroundSelected' : 'backgroundElement'}
                 style={styles.button}>
-                <ThemedText type="small" themeColor={focused ? 'text' : 'textSecondary'}>
+                <ThemedText type="small" numberOfLines={1} themeColor={focused ? 'text' : 'textSecondary'}>
                   {label}
                 </ThemedText>
               </ThemedView>
@@ -59,14 +53,15 @@ const styles = StyleSheet.create({
     borderRadius: Spacing.five,
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: Spacing.two,
   },
-  innerNarrow: { paddingHorizontal: Spacing.two, gap: 0, justifyContent: 'space-between' },
-  brandLogo: { marginRight: 'auto', width: 74, height: 48 },
+  // Logo left out of the menu for now; the asset stays at assets/images/logo-neon.png.
+  innerNarrow: { paddingHorizontal: Spacing.one, gap: 0, justifyContent: 'space-between' },
   pressed: { opacity: 0.7 },
   button: {
     paddingVertical: Spacing.one,
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: Spacing.two,
     borderRadius: Spacing.three,
   },
 });
