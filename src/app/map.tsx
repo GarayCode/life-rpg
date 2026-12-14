@@ -9,7 +9,7 @@ import { CityMap } from '@/map/city-map';
 import type { PlacedItem } from '@/map/city-map.types';
 import { createGeocoder, type LatLng } from '@/map/geocode';
 import { mapItems } from '@/map/items';
-import { googleMapsRoute } from '@/map/osrm';
+import { googleMapsRoute } from '@/map/routes';
 import { useRoute } from '@/map/use-route';
 
 const geocoder = createGeocoder();
@@ -21,7 +21,7 @@ export default function MapScreen() {
   const [draft, setDraft] = useState('');
   const items = useMemo(() => mapItems(state, today), [state, today]);
   const [coords, setCoords] = useState<Record<string, LatLng | null>>({});
-  const [me, setMe] = useState<LatLng | null>(null);
+  const [me, setMe] = useState<(LatLng & { heading?: number }) | null>(null);
   const [meError, setMeError] = useState<string | null>(null);
   const [focusId, setFocusId] = useState<string | null>(null);
 
@@ -68,7 +68,8 @@ export default function MapScreen() {
     if (Platform.OS !== 'web' || !navigator.geolocation) return setMeError('Location is not available here.');
     navigator.geolocation.getCurrentPosition(
       (p) => {
-        setMe({ lat: p.coords.latitude, lng: p.coords.longitude });
+        const { latitude: lat, longitude: lng, heading } = p.coords;
+        setMe(heading !== null && Number.isFinite(heading) ? { lat, lng, heading } : { lat, lng });
         setMeError(null);
       },
       () => setMeError('Location permission was denied.'),
@@ -223,7 +224,6 @@ export default function MapScreen() {
             </View>
           );
         })}
-        <T muted size={11}>Map data © OpenStreetMap contributors. Addresses: OpenStreetMap Nominatim. Routes: OSRM.</T>
       </Panel>
     </Screen>
   );

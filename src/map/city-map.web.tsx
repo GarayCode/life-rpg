@@ -1,27 +1,39 @@
-import 'maplibre-gl/dist/maplibre-gl.css';
+/// <reference types="google.maps" />
 
-import maplibregl from 'maplibre-gl';
 import { useEffect, useRef, useState } from 'react';
+
+import { Asset } from 'expo-asset';
 
 import { HEADER_FONT, HUD } from '@/hud/palette';
 import { formatTime } from '@/integrations/google-calendar';
 
 import type { CityMapProps, PlacedItem } from './city-map.types';
 import { directionsUrl } from './items';
-import { BASE_STYLE_URL, CITY, nightCity } from './style';
+import { GOOGLE_MAPS_KEY, loadGoogleMaps } from './google-maps';
+import type { PlaceKind } from './place-kind';
+import { CITY, NIGHT_CITY } from './style';
 
-const US_CENTER: [number, number] = [-96, 38.5];
+const icon = (mod: number) => Asset.fromModule(mod).uri;
+const MY_LOCATION_ICON = icon(require('@/assets/images/my-location.png'));
+const PLACE_ICONS: Record<PlaceKind, string> = {
+  bar: icon(require('@/assets/images/places/bar.png')),
+  food: icon(require('@/assets/images/places/food.png')),
+  barber: icon(require('@/assets/images/places/barber.png')),
+  car: icon(require('@/assets/images/places/car.png')),
+  shopping: icon(require('@/assets/images/places/shopping.png')),
+  bank: icon(require('@/assets/images/places/bank.png')),
+  home: icon(require('@/assets/images/places/safe-house.png')),
+};
+const US_CENTER = { lat: 38.5, lng: -96 };
 
 /**
  * Marker built with DOM APIs only (no HTML strings), so event titles can't inject markup.
- * The dot is the anchor; the time tag floats to its right without shifting the pin.
+ * The dot (or place icon) is the anchor; the time tag floats to its right without shifting the pin.
  */
-function markerEl(item: PlacedItem): HTMLElement {
-  const color = HUD[item.stat];
-  const el = document.createElement('div');
-  el.setAttribute('role', 'img');
-  el.setAttribute('aria-label', item.startsAt ? `${item.title} at ${formatTime(item.startsAt)}` : item.title);
-  Object.assign(el.style, { position: 'relative', width: '18px', height: '18px', cursor: 'pointer', opacity: item.done ? '0.5' : '1' });
+const ICON_SIZE = 30;
+
+/** Plain stat-coloured dot, for places without their own icon. */
+function dotEl(color: string): HTMLElement {
   const dot = document.createElement('div');
   Object.assign(dot.style, {
     position: 'absolute',
@@ -31,11 +43,33 @@ function markerEl(item: PlacedItem): HTMLElement {
     border: `3px solid ${HUD.bg}`,
     boxShadow: `0 0 0 2px ${color}, 0 0 14px ${color}`,
   });
-  el.append(dot);
+  return dot;
+}
+
+/** Round place icon (bar, food, bank, …) with a glow in the given colour. */
+function placeIcon(kind: PlaceKind, glow: string): HTMLElement {
+  const img = document.createElement('img');
+  img.src = PLACE_ICONS[kind];
+  img.alt = '';
+  img.draggable = false;
+  Object.assign(img.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', borderRadius: '50%', boxShadow: `0 0 12px ${glow}` });
+  return img;
+}
+
+function markerEl(item: PlacedItem): HTMLElement {
+  const color = HUD[item.stat];
+  const el = document.createElement('div');
+  el.setAttribute('role', 'img');
+  el.setAttribute('aria-label', item.startsAt ? `${item.title} at ${formatTime(item.startsAt)}` : item.title);
+  const size = item.kind ? ICON_SIZE : 18;
+  Object.assign(el.style, { position: 'relative', width: `${size}px`, height: `${size}px`, cursor: 'pointer', opacity: item.done ? '0.5' : '1' });
+  el.append(item.kind ? placeIcon(item.kind, color) : dotEl(color));
   if (item.startsAt || item.stopNo) {
     const tag = document.createElement('div');
+    tag.className = 'pin-tag';
     if (item.stopNo) {
       const no = document.createElement('span');
+      no.className = 'pin-no';
       no.textContent = String(item.stopNo);
       Object.assign(no.style, {
         display: 'inline-block',
@@ -49,10 +83,14 @@ function markerEl(item: PlacedItem): HTMLElement {
       });
       tag.append(no);
     }
-    if (item.startsAt) tag.append(document.createTextNode(formatTime(item.startsAt)));
+    if (item.startsAt) {
+      const time = document.createElement('span');
+      time.textContent = formatTime(item.startsAt);
+      tag.append(time);
+    }
     Object.assign(tag.style, {
       position: 'absolute',
-      left: '24px',
+      left: `${size + 6}px`,
       top: '50%',
       transform: 'translateY(-50%)',
       whiteSpace: 'nowrap',
@@ -99,25 +137,14 @@ function homeEl(): HTMLElement {
   const el = document.createElement('div');
   el.setAttribute('role', 'img');
   el.setAttribute('aria-label', 'Home');
-  Object.assign(el.style, { position: 'relative', width: '22px', height: '22px' });
-  const icon = document.createElement('div');
-  icon.textContent = '⌂';
-  Object.assign(icon.style, {
-    position: 'absolute',
-    inset: '0',
-    display: 'grid',
-    placeItems: 'center',
-    borderRadius: '6px',
-    background: HUD.text,
-    color: HUD.bg,
-    font: '700 16px system-ui, sans-serif',
-    boxShadow: `0 0 12px ${HUD.text}`,
-  });
+  Object.assign(el.style, { position: 'relative', width: `${ICON_SIZE}px`, height: `${ICON_SIZE}px` });
+  const icon = placeIcon('home', HUD.text);
   const tag = document.createElement('div');
+  tag.className = 'pin-tag';
   tag.textContent = 'HOME';
   Object.assign(tag.style, {
     position: 'absolute',
-    left: '28px',
+    left: `${ICON_SIZE + 6}px`,
     top: '50%',
     transform: 'translateY(-50%)',
     padding: '2px 7px',
@@ -133,120 +160,273 @@ function homeEl(): HTMLElement {
   return el;
 }
 
-function meEl(): HTMLElement {
-  const el = document.createElement('div');
-  el.setAttribute('aria-label', 'You are here');
-  Object.assign(el.style, {
-    width: '0',
-    height: '0',
-    borderLeft: '9px solid transparent',
-    borderRight: '9px solid transparent',
-    borderBottom: `18px solid ${HUD.text}`,
+/** Your position: the location badge, turned to your heading when the browser reports one. */
+function meEl(heading?: number): HTMLElement {
+  // The pin positions this box; only the image turns, so turning never moves it off your spot.
+  const box = document.createElement('div');
+  box.setAttribute('role', 'img');
+  box.setAttribute('aria-label', 'You are here');
+  Object.assign(box.style, { width: '34px', height: '34px', pointerEvents: 'none' });
+  const img = document.createElement('img');
+  img.src = MY_LOCATION_ICON;
+  img.alt = '';
+  img.draggable = false;
+  Object.assign(img.style, {
+    display: 'block',
+    width: '100%',
+    height: '100%',
     filter: `drop-shadow(0 0 6px ${HUD.text})`,
+    transform: heading === undefined ? 'none' : `rotate(${heading}deg)`,
   });
-  return el;
+  box.append(img);
+  return box;
 }
 
-const EMPTY_LINE = { type: 'Feature' as const, properties: {}, geometry: { type: 'LineString' as const, coordinates: [] as [number, number][] } };
+/**
+ * Tag layout. `layoutTags` puts each tag on whichever side of its pin has room; when neither side is clear
+ * of other pins and tags, the tag shrinks to its stop number (or hides). Tapping a pin still shows everything.
+ */
+const PIN_CSS = `
+.pin-tag{box-sizing:border-box;overflow:hidden;text-overflow:ellipsis}
+.pin-tag>span:not(.pin-no){display:inline!important;max-width:none!important}
+[data-side=left]>.pin-tag{left:auto!important;right:calc(100% + 6px)}
+.pin-collapsed>.pin-tag>:not(.pin-no){display:none}
+.pin-collapsed>.pin-tag{font-size:0!important;padding:2px 3px!important}
+.pin-collapsed>.pin-tag>.pin-no{font-size:15px;margin:0!important}
+.pin-collapsed>.pin-tag:not(:has(.pin-no)),.pin-hidden>.pin-tag{display:none}
+[data-side]{z-index:1}
+[data-side]:hover,[data-side]:focus-within{z-index:3}
+`;
+
+const MAX_TAG = 220;
+const MIN_TAG = 70;
+const GAP = 6;
+
+const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** Places tags in order (earlier pins win), keeping them inside the map and off other pins and tags. */
+function layoutTags(container: HTMLElement, pins: HTMLElement[]) {
+  const frame = container.getBoundingClientRect();
+  const taken = pins.map((el) => (el.firstElementChild ?? el).getBoundingClientRect());
+  for (const el of pins) {
+    const tag = el.querySelector<HTMLElement>(':scope > .pin-tag');
+    if (!tag) continue;
+    el.classList.remove('pin-collapsed', 'pin-hidden');
+    const icon = el.getBoundingClientRect();
+    const room = { right: frame.right - icon.right - GAP - 4, left: icon.left - frame.left - GAP - 4 };
+    // Right side first when it has room for a full tag or more room than the left.
+    const order: ('right' | 'left')[] = room.right >= MAX_TAG || room.right >= room.left ? ['right', 'left'] : ['left', 'right'];
+    const sides = order.filter((side) => room[side] >= MIN_TAG);
+    let placed = false;
+    for (const side of sides) {
+      el.dataset.side = side;
+      tag.style.maxWidth = `${Math.min(MAX_TAG, room[side])}px`;
+      const r = tag.getBoundingClientRect();
+      if (!taken.some((t) => overlaps(r, t))) {
+        taken.push(r);
+        placed = true;
+        break;
+      }
+    }
+    if (placed) continue;
+    el.classList.add('pin-collapsed');
+    tag.style.maxWidth = '';
+    for (const side of ['right', 'left'] as const) {
+      el.dataset.side = side;
+      const r = tag.getBoundingClientRect();
+      if (r.width && r.left >= frame.left && r.right <= frame.right && !taken.some((t) => overlaps(r, t))) {
+        taken.push(r);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) el.classList.add('pin-hidden');
+  }
+}
+
+/** An HTML element pinned to a map point, so markers and popups keep the HUD look on Google Maps. */
+type Pin = google.maps.OverlayView & { el: HTMLElement; at: google.maps.LatLngLiteral };
+
+function makePin(g: typeof google.maps, el: HTMLElement, at: google.maps.LatLngLiteral, layer: 'overlayMouseTarget' | 'floatPane'): Pin {
+  class HtmlPin extends g.OverlayView {
+    el = el;
+    at = at;
+    onAdd() {
+      this.el.style.position = 'absolute';
+      this.getPanes()?.[layer].appendChild(this.el);
+    }
+    draw() {
+      const p = this.getProjection()?.fromLatLngToDivPixel(this.at);
+      if (!p) return;
+      // Centre the element on the point.
+      this.el.style.left = `${p.x}px`;
+      this.el.style.top = `${p.y}px`;
+      this.el.style.transform = layer === 'floatPane' ? 'translate(-50%, calc(-100% - 16px))' : 'translate(-50%, -50%)';
+    }
+    onRemove() {
+      this.el.remove();
+    }
+  }
+  return new HtmlPin();
+}
+
+function popupBox(item: PlacedItem): HTMLElement {
+  const box = document.createElement('div');
+  Object.assign(box.style, {
+    background: HUD.panel,
+    border: `1px solid ${HUD.panelEdge}`,
+    borderRadius: '10px',
+    padding: '12px',
+    boxShadow: '0 6px 24px rgba(0,0,0,0.5)',
+    cursor: 'auto',
+  });
+  box.append(popupEl(item));
+  // Clicks inside the popup (e.g. Directions) shouldn't reach the map and close it.
+  box.addEventListener('click', (e) => e.stopPropagation());
+  return box;
+}
 
 export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
   const box = useRef<HTMLDivElement>(null);
-  const map = useRef<maplibregl.Map | null>(null);
-  const markers = useRef<Map<string, maplibregl.Marker>>(new Map());
-  const meMarker = useRef<maplibregl.Marker | null>(null);
-  const homeMarker = useRef<maplibregl.Marker | null>(null);
+  const gRef = useRef<typeof google.maps | null>(null);
+  const map = useRef<google.maps.Map | null>(null);
+  const markers = useRef<Map<string, Pin>>(new Map());
+  const extras = useRef<Pin[]>([]);
+  const popup = useRef<{ id: string; pin: Pin } | null>(null);
+  const route = useRef<google.maps.Polyline[]>([]);
+  const itemsById = useRef<Map<string, PlacedItem>>(new Map());
   const [ready, setReady] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(GOOGLE_MAPS_KEY ? null : 'no Google Maps API key set');
+
+  /** Your position and home first, then stops in order, so earlier stops keep their full tags. */
+  const relayout = () => {
+    if (!box.current) return;
+    layoutTags(box.current, [...extras.current, ...markers.current.values()].map((p) => p.el));
+  };
+
+  const closePopup = () => {
+    popup.current?.pin.setMap(null);
+    popup.current = null;
+  };
+  const openPopup = (id: string) => {
+    const g = gRef.current;
+    const item = itemsById.current.get(id);
+    if (!g || !map.current || !item) return;
+    closePopup();
+    const pin = makePin(g, popupBox(item), { lat: item.at.lat, lng: item.at.lng }, 'floatPane');
+    pin.setMap(map.current);
+    popup.current = { id, pin };
+  };
 
   useEffect(() => {
+    if (!GOOGLE_MAPS_KEY) return;
     let cancelled = false;
-    fetch(BASE_STYLE_URL)
-      .then((r) => {
-        if (!r.ok) throw new Error(`Map style ${r.status}`);
-        return r.json();
-      })
-      .then((style) => {
+    // Google calls this when it rejects the key (API not enabled, billing off, or this site not allowed).
+    (window as unknown as { gm_authFailure?: () => void }).gm_authFailure = () =>
+      !cancelled && setError('Google rejected the API key. Check that the Maps JavaScript API and billing are on, and that this site is allowed');
+    loadGoogleMaps(GOOGLE_MAPS_KEY)
+      .then((g) => {
         if (cancelled || !box.current) return;
-        const m = new maplibregl.Map({
-          container: box.current,
-          style: nightCity(style) as unknown as maplibregl.StyleSpecification,
+        gRef.current = g;
+        const m = new g.Map(box.current, {
           center: US_CENTER,
           zoom: 3,
-          attributionControl: { compact: true },
+          styles: NIGHT_CITY,
+          backgroundColor: CITY.land,
+          disableDefaultUI: true,
+          zoomControl: true,
+          clickableIcons: false,
+          gestureHandling: 'greedy',
         });
-        m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right');
-        m.on('load', () => {
-          // Route drawn under the pins: a soft glow plus a bright core line.
-          m.addSource('route', { type: 'geojson', data: EMPTY_LINE });
-          m.addLayer({ id: 'route-glow', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': HUD.pink, 'line-width': 12, 'line-opacity': 0.25, 'line-blur': 6 } });
-          m.addLayer({ id: 'route-core', type: 'line', source: 'route', layout: { 'line-cap': 'round', 'line-join': 'round' }, paint: { 'line-color': HUD.pink, 'line-width': 3.5 } });
-          setReady(true);
-        });
+        m.addListener('click', closePopup);
+        // Re-lay out tags whenever the view settles.
+        m.addListener('idle', relayout);
+        // Route drawn under the pins: a soft glow plus a bright core line.
+        route.current = [
+          new g.Polyline({ map: m, strokeColor: HUD.pink, strokeOpacity: 0.25, strokeWeight: 12, clickable: false }),
+          new g.Polyline({ map: m, strokeColor: HUD.pink, strokeOpacity: 1, strokeWeight: 3.5, clickable: false }),
+        ];
         map.current = m;
+        setReady(true);
       })
-      .catch((e) => setError(e instanceof Error ? e.message : String(e)));
+      .catch((e) => !cancelled && setError(e instanceof Error ? e.message : String(e)));
+    const pins = markers.current;
     return () => {
       cancelled = true;
-      map.current?.remove();
+      pins.forEach((p) => p.setMap(null));
+      pins.clear();
+      extras.current.forEach((p) => p.setMap(null));
+      route.current.forEach((l) => l.setMap(null));
+      closePopup();
       map.current = null;
     };
   }, []);
 
   // Sync markers and frame them.
   useEffect(() => {
+    const g = gRef.current;
     const m = map.current;
-    if (!m || !ready) return;
-    const keep = new Set(items.map((i) => i.id));
-    for (const [id, mk] of markers.current) {
-      if (!keep.has(id)) {
-        mk.remove();
-        markers.current.delete(id);
-      }
-    }
+    if (!g || !m || !ready) return;
+    itemsById.current = new Map(items.map((i) => [i.id, i]));
+    markers.current.forEach((p) => p.setMap(null));
+    markers.current.clear();
     for (const item of items) {
-      markers.current.get(item.id)?.remove();
-      const mk = new maplibregl.Marker({ element: markerEl(item) })
-        .setLngLat([item.at.lng, item.at.lat])
-        .setPopup(new maplibregl.Popup({ offset: 14, closeButton: false, className: 'life-rpg-popup' }).setDOMContent(popupEl(item)))
-        .addTo(m);
-      markers.current.set(item.id, mk);
+      const el = markerEl(item);
+      el.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (popup.current?.id === item.id) closePopup();
+        else openPopup(item.id);
+      });
+      const pin = makePin(g, el, { lat: item.at.lat, lng: item.at.lng }, 'overlayMouseTarget');
+      pin.setMap(m);
+      markers.current.set(item.id, pin);
     }
-    meMarker.current?.remove();
-    meMarker.current = me ? new maplibregl.Marker({ element: meEl() }).setLngLat([me.lng, me.lat]).addTo(m) : null;
+    if (popup.current && !itemsById.current.has(popup.current.id)) closePopup();
+    else if (popup.current) openPopup(popup.current.id);
 
-    homeMarker.current?.remove();
-    homeMarker.current = home ? new maplibregl.Marker({ element: homeEl() }).setLngLat([home.lng, home.lat]).addTo(m) : null;
+    extras.current.forEach((p) => p.setMap(null));
+    extras.current = [
+      ...(me ? [makePin(g, meEl(me.heading), me, 'overlayMouseTarget')] : []),
+      ...(home ? [makePin(g, homeEl(), home, 'overlayMouseTarget')] : []),
+    ];
+    extras.current.forEach((p) => p.setMap(m));
+    // Pins draw on the next frame; lay tags out once they're on the page.
+    const frame = requestAnimationFrame(() => requestAnimationFrame(relayout));
 
     const points = [...items.map((i) => i.at), ...(me ? [me] : []), ...(home ? [home] : [])];
-    if (points.length === 1) m.flyTo({ center: [points[0].lng, points[0].lat], zoom: 14 });
-    else if (points.length > 1) {
-      const b = new maplibregl.LngLatBounds();
-      points.forEach((p) => b.extend([p.lng, p.lat]));
-      m.fitBounds(b, { padding: 60, maxZoom: 15 });
+    if (points.length === 1) {
+      m.panTo(points[0]);
+      m.setZoom(14);
+    } else if (points.length > 1) {
+      const b = new g.LatLngBounds();
+      points.forEach((p) => b.extend(p));
+      m.fitBounds(b, 60);
+      g.event.addListenerOnce(m, 'idle', () => (m.getZoom() ?? 0) > 15 && m.setZoom(15));
     }
+    return () => cancelAnimationFrame(frame);
   }, [items, me, home, ready]);
 
   useEffect(() => {
-    const m = map.current;
-    if (!m || !ready) return;
-    const src = m.getSource('route') as maplibregl.GeoJSONSource | undefined;
-    src?.setData({ ...EMPTY_LINE, geometry: { type: 'LineString', coordinates: routeLine } });
+    if (!ready) return;
+    const path = routeLine.map(([lng, lat]) => ({ lat, lng }));
+    route.current.forEach((l) => l.setPath(path));
   }, [routeLine, ready]);
 
   useEffect(() => {
     const m = map.current;
-    const mk = focusId ? markers.current.get(focusId) : undefined;
-    if (!m || !mk) return;
-    m.flyTo({ center: mk.getLngLat(), zoom: Math.max(m.getZoom(), 14) });
-    if (!mk.getPopup()?.isOpen()) mk.togglePopup();
+    const item = focusId ? itemsById.current.get(focusId) : undefined;
+    if (!m || !item) return;
+    m.panTo(item.at);
+    m.setZoom(Math.max(m.getZoom() ?? 0, 14));
+    openPopup(item.id);
   }, [focusId, ready]);
 
   return (
     <div style={{ position: 'relative', height: '62vh', minHeight: 360, borderRadius: 12, overflow: 'hidden', border: `1px solid ${HUD.panelEdge}`, background: CITY.land }}>
-      <style>{`.life-rpg-popup .maplibregl-popup-content{background:${HUD.panel};border:1px solid ${HUD.panelEdge};border-radius:10px;padding:12px}.life-rpg-popup .maplibregl-popup-tip{display:none}.maplibregl-ctrl-group{background:${HUD.panel};border:1px solid ${HUD.panelEdge}}.maplibregl-ctrl-group button+button{border-top:1px solid ${HUD.panelEdge}}.maplibregl-ctrl-icon{filter:invert(1)}.maplibregl-ctrl-attrib{background:rgba(11,13,18,.7)!important;color:${HUD.muted}}.maplibregl-ctrl-attrib a{color:${HUD.muted}}`}</style>
+      <style>{PIN_CSS}</style>
       <div ref={box} style={{ position: 'absolute', inset: 0 }} />
       {error ? (
-        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', color: HUD.muted, font: '14px system-ui' }}>
+        <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', color: HUD.muted, font: '14px system-ui' }}>
           Couldn't load the map ({error}).
         </div>
       ) : null}

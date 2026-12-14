@@ -1,26 +1,49 @@
+/// <reference types="google.maps" />
+
+import { GOOGLE_MAPS_KEY, loadGoogleMaps } from './google-maps';
+
 /**
- * Address → coordinates with OpenStreetMap's Nominatim. Its usage policy allows light use only
- * (at most 1 request a second, results cached), which fits one person's daily appointments.
- * A public release should switch to a paid geocoder.
+ * Address → coordinates with Google's geocoder (the Geocoding API on the same key as the map).
+ * Results are cached on the device, so each address is looked up once.
  */
 export type LatLng = { lat: number; lng: number };
 
-const CACHE_KEY = 'life-rpg/geocode/v2';
+/** v3: lookups moved from OpenStreetMap to Google, so older misses get another try. */
+const CACHE_KEY = 'life-rpg/geocode/v3';
 /** Misses are retried after a day, in case the lookup service or the address improves. */
 const MISS_TTL_MS = 86_400_000;
-const MIN_GAP_MS = 1100;
+/** Spaces lookups a little, well inside Google's per-second limit. */
+const MIN_GAP_MS = 200;
 
-type Cache = Record<string, LatLng | { miss: number }>;
+/** Google's terms allow keeping looked-up coordinates for up to 30 days, so hits are refreshed after that. */
+const HIT_TTL_MS = 30 * 86_400_000;
+
+type Cache = Record<string, (LatLng & { at?: number }) | { miss: number }>;
 
 export type GeocoderDeps = {
-  fetch: typeof fetch;
+  /** One lookup: the best match for the text, or null. */
+  search: (q: string) => Promise<LatLng | null>;
   storage: Pick<Storage, 'getItem' | 'setItem'> | null;
   now: () => number;
   sleep: (ms: number) => Promise<void>;
 };
 
+/** Google geocode through the Maps JavaScript API. ZERO_RESULTS is a miss; other failures throw so they aren't cached. */
+async function googleSearch(q: string): Promise<LatLng | null> {
+  if (!GOOGLE_MAPS_KEY) throw new Error('no Google Maps API key set');
+  const g = await loadGoogleMaps(GOOGLE_MAPS_KEY);
+  try {
+    const { results } = await new g.Geocoder().geocode({ address: q });
+    const at = results[0]?.geometry.location;
+    return at ? { lat: at.lat(), lng: at.lng() } : null;
+  } catch (e) {
+    if ((e as { code?: string }).code === 'ZERO_RESULTS') return null;
+    throw e;
+  }
+}
+
 const defaultDeps = (): GeocoderDeps => ({
-  fetch: (...a) => fetch(...a),
+  search: googleSearch,
   storage: typeof localStorage === 'undefined' ? null : localStorage,
   now: () => Date.now(),
   sleep: (ms) => new Promise((r) => setTimeout(r, ms)),
@@ -37,7 +60,7 @@ export function isPlace(q: string): boolean {
 
 /**
  * Calendar locations often lead with a venue name ("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA"),
- * which OpenStreetMap search can't match as a whole. Try the full text, then the street address part,
+ * which a geocoder may not match as a whole. Try the full text, then the street address part,
  * then without the country and postcode, then the venue name with the city.
  */
 const UNIT = /\s*(#\s*[\w-]+|\b(suite|ste|unit|apt|apartment|floor|fl|room|rm|bldg|building)\b\.?\s*#?\s*[\w-]+)\s*$/i;
@@ -78,11 +101,7 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
     const wait = last + MIN_GAP_MS - deps.now();
     if (wait > 0) await deps.sleep(wait);
     last = deps.now();
-    const params = new URLSearchParams({ q, format: 'jsonv2', limit: '1' });
-    const res = await deps.fetch(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error(`Geocoder error ${res.status}`);
-    const hits = (await res.json()) as { lat: string; lon: string }[];
-    return hits.length ? { lat: Number(hits[0].lat), lng: Number(hits[0].lon) } : null;
+    return deps.search(q);
   }
 
   /** Cached, one-at-a-time geocode. Resolves null when the place can't be found. */
@@ -93,7 +112,8 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
       const c = cache[key];
       if (!c) return undefined;
       if ('miss' in c) return deps.now() - c.miss < MISS_TTL_MS ? null : undefined;
-      return c;
+      // Older entries have no timestamp: refresh them too.
+      return c.at !== undefined && deps.now() - c.at < HIT_TTL_MS ? { lat: c.lat, lng: c.lng } : undefined;
     };
     const now = cached();
     if (now !== undefined) return Promise.resolve(now);
@@ -105,7 +125,7 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
         hit = await lookup(c);
         if (hit) break;
       }
-      cache[key] = hit ?? { miss: deps.now() };
+      cache[key] = hit ? { ...hit, at: deps.now() } : { miss: deps.now() };
       persist();
       return hit;
     });
