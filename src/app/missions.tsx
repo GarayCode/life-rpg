@@ -552,74 +552,81 @@ function MyStory() {
     <Panel title="My story">
       <SectionIntro>
         Your own long-term goals, split into chapters. {STORY_CHAPTER_XP} XP per chapter, {STORY_COMPLETE_BONUS_XP} XP bonus for finishing.
+        {active.length > 1 ? ' Press and hold a story to drag it into a new order.' : ''}
       </SectionIntro>
-      {active.map((s) => {
-        const finished = s.chapters.filter((c) => c.doneOn).length;
-        const next = s.chapters.find((c) => !c.doneOn);
-        const toggle = () => dispatch({ type: 'toggleStoryCollapsed', storyId: s.id });
-        return (
-          <View key={s.id} style={[{ gap: 6 }, ENTRY_CARD]}>
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-              <StatIcon stat={s.stat} />
-              <View style={{ flex: 1 }}>
+      <ReorderList
+        items={active}
+        gap={12}
+        keyOf={(s) => s.id}
+        onMove={(from, to) => dispatch({ type: 'moveStory', storyId: active[from].id, toIndex: to })}
+        renderItem={(s) => {
+          const finished = s.chapters.filter((c) => c.doneOn).length;
+          const next = s.chapters.find((c) => !c.doneOn);
+          const toggle = () => dispatch({ type: 'toggleStoryCollapsed', storyId: s.id });
+          return (
+            <View style={[{ gap: 6 }, ENTRY_CARD]}>
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                <StatIcon stat={s.stat} />
+                <View style={{ flex: 1 }}>
+                  <Pressable
+                    onPress={toggle}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${s.collapsed ? 'Show' : 'Hide'} chapters of ${s.title}`}
+                    accessibilityState={{ expanded: !s.collapsed }}>
+                    <Text style={ITEM_TITLE}>{s.title.toUpperCase()}</Text>
+                  </Pressable>
+                  <View style={{ flexDirection: 'row', gap: 18 }}>
+                    <TextAction label="Edit" a11y={`Edit ${s.title}`} onPress={() => setEditingId(s.id)} />
+                    <TextAction label="Remove" a11y={`Remove ${s.title}`} onPress={() => setRemovingId(s.id)} />
+                  </View>
+                </View>
+                {/* Count and chevron: tap to hide or show the chapters. */}
                 <Pressable
                   onPress={toggle}
                   accessibilityRole="button"
                   accessibilityLabel={`${s.collapsed ? 'Show' : 'Hide'} chapters of ${s.title}`}
-                  accessibilityState={{ expanded: !s.collapsed }}>
-                  <Text style={ITEM_TITLE}>{s.title.toUpperCase()}</Text>
+                  accessibilityState={{ expanded: !s.collapsed }}
+                  hitSlop={8}
+                  style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TAP_TARGET }}>
+                  <T muted variant="caption">
+                    {finished}/{s.chapters.length}
+                    {s.collapsed ? ' chapters' : ''}
+                  </T>
+                  <Text style={{ color: HUD.muted, fontSize: TYPE.label.fontSize }}>{s.collapsed ? '▸' : '▾'}</Text>
                 </Pressable>
-                <View style={{ flexDirection: 'row', gap: 18 }}>
-                  <TextAction label="Edit" a11y={`Edit ${s.title}`} onPress={() => setEditingId(s.id)} />
-                  <TextAction label="Remove" a11y={`Remove ${s.title}`} onPress={() => setRemovingId(s.id)} />
-                </View>
               </View>
-              {/* Count and chevron: tap to hide or show the chapters. */}
-              <Pressable
-                onPress={toggle}
-                accessibilityRole="button"
-                accessibilityLabel={`${s.collapsed ? 'Show' : 'Hide'} chapters of ${s.title}`}
-                accessibilityState={{ expanded: !s.collapsed }}
-                hitSlop={8}
-                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TAP_TARGET }}>
-                <T muted variant="caption">
-                  {finished}/{s.chapters.length}
-                  {s.collapsed ? ' chapters' : ''}
-                </T>
-                <Text style={{ color: HUD.muted, fontSize: TYPE.label.fontSize }}>{s.collapsed ? '▸' : '▾'}</Text>
-              </Pressable>
+              <Bar value={finished / s.chapters.length} color={HUD[s.stat]} height={6} />
+              {(s.collapsed ? [] : s.chapters).map((c, i) => (
+                <Pressable
+                  key={c.id}
+                  // Tick the next chapter to finish it; tap a finished one to unmark it.
+                  disabled={!c.doneOn && c !== next}
+                  onPress={() => {
+                    if (c.doneOn) dispatch({ type: 'uncompleteChapter', storyId: s.id, chapterId: c.id });
+                    // The last chapter finishes the story for good, so it asks first.
+                    else if (finished === s.chapters.length - 1) setFinishing({ storyId: s.id, chapterId: c.id });
+                    else dispatch({ type: 'completeChapter', date: today, storyId: s.id, chapterId: c.id });
+                  }}
+                  accessibilityRole="checkbox"
+                  accessibilityState={{ checked: !!c.doneOn, disabled: !c.doneOn && c !== next }}
+                  style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 4 }}>
+                  <T color={c.doneOn ? HUD[s.stat] : HUD.muted}>{c.doneOn ? '■' : '□'}</T>
+                  <Text
+                    style={{
+                      ...TYPE.label,
+                      flexShrink: 1,
+                      color: c.doneOn ? HUD.muted : HUD.text,
+                      textDecorationLine: c.doneOn ? 'line-through' : 'none',
+                    }}>
+                    Ch. {i + 1}: {c.title}
+                    {c === next ? <Text style={{ color: HUD.muted, textDecorationLine: 'none' }}>  · tap when done</Text> : null}
+                  </Text>
+                </Pressable>
+              ))}
             </View>
-            <Bar value={finished / s.chapters.length} color={HUD[s.stat]} height={6} />
-            {(s.collapsed ? [] : s.chapters).map((c, i) => (
-              <Pressable
-                key={c.id}
-                // Tick the next chapter to finish it; tap a finished one to unmark it.
-                disabled={!c.doneOn && c !== next}
-                onPress={() => {
-                  if (c.doneOn) dispatch({ type: 'uncompleteChapter', storyId: s.id, chapterId: c.id });
-                  // The last chapter finishes the story for good, so it asks first.
-                  else if (finished === s.chapters.length - 1) setFinishing({ storyId: s.id, chapterId: c.id });
-                  else dispatch({ type: 'completeChapter', date: today, storyId: s.id, chapterId: c.id });
-                }}
-                accessibilityRole="checkbox"
-                accessibilityState={{ checked: !!c.doneOn, disabled: !c.doneOn && c !== next }}
-                style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 4 }}>
-                <T color={c.doneOn ? HUD[s.stat] : HUD.muted}>{c.doneOn ? '■' : '□'}</T>
-                <Text
-                  style={{
-                    ...TYPE.label,
-                    flexShrink: 1,
-                    color: c.doneOn ? HUD.muted : HUD.text,
-                    textDecorationLine: c.doneOn ? 'line-through' : 'none',
-                  }}>
-                  Ch. {i + 1}: {c.title}
-                  {c === next ? <Text style={{ color: HUD.muted, textDecorationLine: 'none' }}>  · tap when done</Text> : null}
-                </Text>
-              </Pressable>
-            ))}
-          </View>
-        );
-      })}
+          );
+        }}
+      />
       {done.length ? (
         // Finished stories sit as a tight list rather than spaced like cards.
         <View style={{ gap: 2 }}>

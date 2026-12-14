@@ -20,7 +20,7 @@ export function moveTo<T>(list: T[], from: number, to: number): T[] {
 
 /**
  * A vertical list whose rows can be reordered: press and hold a row until it lifts, then drag it into place.
- * Rows are expected to be the same height (chapter fields are). Works on web and on the phone.
+ * Rows may differ in height (story cards do). Works on web and on the phone.
  */
 export function ReorderList<T>({
   items,
@@ -35,16 +35,13 @@ export function ReorderList<T>({
   renderItem: (item: T, index: number) => ReactNode;
   gap?: number;
 }) {
-  const step = useSharedValue(0);
+  const heights = useSharedValue<number[]>([]);
   const active = useSharedValue(-1);
   const dragY = useSharedValue(0);
-  const onLayout = (e: LayoutChangeEvent) => {
-    step.value = e.nativeEvent.layout.height + gap;
-  };
   return (
     <View style={{ gap }}>
       {items.map((item, i) => (
-        <ReorderRow key={keyOf(item, i)} index={i} count={items.length} step={step} active={active} dragY={dragY} onMove={onMove} onLayout={i === 0 ? onLayout : undefined}>
+        <ReorderRow key={keyOf(item, i)} index={i} count={items.length} gap={gap} heights={heights} active={active} dragY={dragY} onMove={onMove}>
           {renderItem(item, i)}
         </ReorderRow>
       ))}
@@ -52,25 +49,49 @@ export function ReorderList<T>({
   );
 }
 
+/** Where the dragged row would land: how many other rows have their middle above the dragged row's middle. */
+function targetIndex(heights: number[], count: number, a: number, dy: number, gap: number) {
+  'worklet';
+  let top = 0;
+  let aTop = 0;
+  for (let j = 0; j < a; j++) top += (heights[j] ?? 0) + gap;
+  aTop = top;
+  const center = aTop + (heights[a] ?? 0) / 2 + dy;
+  let t = 0;
+  let y = 0;
+  for (let j = 0; j < count; j++) {
+    const h = heights[j] ?? 0;
+    if (j !== a && y + h / 2 < center) t++;
+    y += h + gap;
+  }
+  return t;
+}
+
 function ReorderRow({
   index,
   count,
-  step,
+  gap,
+  heights,
   active,
   dragY,
   onMove,
-  onLayout,
   children,
 }: {
   index: number;
   count: number;
-  step: SharedValue<number>;
+  gap: number;
+  heights: SharedValue<number[]>;
   active: SharedValue<number>;
   dragY: SharedValue<number>;
   onMove: (from: number, to: number) => void;
-  onLayout?: (e: LayoutChangeEvent) => void;
   children: ReactNode;
 }) {
+  const onLayout = (e: LayoutChangeEvent) => {
+    const h = e.nativeEvent.layout.height;
+    const next = [...heights.value];
+    next[index] = h;
+    heights.value = next;
+  };
   const drop = (from: number, to: number) => {
     onMove(from, to);
     // Clear the drag after React has put the rows in their new order, so nothing jumps back.
@@ -93,9 +114,7 @@ function ReorderRow({
     onDeactivate: () => {
       'worklet';
       if (active.value !== index) return;
-      const s = step.value || 1;
-      const to = Math.max(0, Math.min(count - 1, Math.round(index + dragY.value / s)));
-      scheduleOnRN(drop, index, to);
+      scheduleOnRN(drop, index, targetIndex(heights.value, count, index, dragY.value, gap));
     },
   });
   const style = useAnimatedStyle(() => {
@@ -105,10 +124,10 @@ function ReorderRow({
     }
     let shift = 0;
     if (a >= 0) {
-      const s = step.value;
-      const target = Math.max(0, Math.min(count - 1, Math.round(a + dragY.value / (s || 1))));
-      if (a < index && target >= index) shift = -s;
-      else if (a > index && target <= index) shift = s;
+      const t = targetIndex(heights.value, count, a, dragY.value, gap);
+      const s = (heights.value[a] ?? 0) + gap;
+      if (a < index && t >= index) shift = -s;
+      else if (a > index && t <= index) shift = s;
     }
     return { transform: [{ translateY: withTiming(shift, { duration: 120 }) }, { scale: 1 }], zIndex: 0, opacity: 1, borderColor: 'transparent' };
   });

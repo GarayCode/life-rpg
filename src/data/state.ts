@@ -74,6 +74,7 @@ export type Action =
   | { type: 'uncompleteChapter'; storyId: string; chapterId: string }
   | { type: 'removeStory'; storyId: string }
   | { type: 'toggleStoryCollapsed'; storyId: string }
+  | { type: 'moveStory'; storyId: string; toIndex: number }
   | { type: 'editStory'; storyId: string; title: string; stat: StatKey; chapters: { id?: string; title: string }[] }
   | { type: 'editHustle'; id: string; edit: HustleEdit | null }
   | { type: 'saveSideJob'; id?: string; title: string; stat: StatKey; xp: number }
@@ -279,6 +280,15 @@ export function reducer(state: GameState, action: Action): GameState {
           return { ...rest, title, stat: action.stat, xp, ...(place ? { location: place } : {}) };
         }),
       };
+    }
+    case 'moveStory': {
+      // Order among unfinished stories; finished ones keep their place after them.
+      const open = state.stories.filter((s) => !s.completedOn);
+      const from = open.findIndex((s) => s.id === action.storyId);
+      if (from < 0) return state;
+      const [story] = open.splice(from, 1);
+      open.splice(Math.max(0, Math.min(open.length, action.toIndex)), 0, story);
+      return { ...state, stories: [...open, ...state.stories.filter((s) => s.completedOn)] };
     }
     case 'toggleStoryCollapsed':
       return { ...state, stories: state.stories.map((s) => (s.id === action.storyId ? { ...s, collapsed: !s.collapsed } : s)) };
