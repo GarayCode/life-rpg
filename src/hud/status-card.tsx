@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Image, Platform, Pressable, Text, View, type ImageStyle, type ViewStyle } from 'react-native';
+import { Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
 
 import { useGame } from '@/data/store';
 import { rankLevel, xpForRank } from '@/engine/rank';
@@ -19,23 +19,7 @@ const pinkBlock: ViewStyle = {
     : ({ experimental_backgroundImage: PINK_GRADIENT } as object)),
 };
 
-const AVATAR = require('@/assets/images/avatar.jpg');
-const LEVEL_BLOCK_WIDTH = 110;
-const AVATAR_SIZE = 74;
-/** Round avatar sitting on the diagonal edge of the level block, centred top to bottom. */
-const AVATAR_STYLE: ImageStyle = {
-  position: 'absolute',
-  left: LEVEL_BLOCK_WIDTH - AVATAR_SIZE / 2,
-  top: '50%',
-  marginTop: -AVATAR_SIZE / 2,
-  width: AVATAR_SIZE,
-  height: AVATAR_SIZE,
-  borderRadius: AVATAR_SIZE / 2,
-  borderWidth: 3,
-  borderColor: HUD.pink,
-};
-
-const anton =(size: number, color: string = HUD.text) => ({
+const anton = (size: number, color: string = HUD.text) => ({
   fontFamily: HEADER_FONT,
   fontSize: size,
   lineHeight: Math.round(size * 1.15),
@@ -75,7 +59,7 @@ export function StatusCard() {
         }}>
         <View style={{ flexDirection: 'row' }}>
           <View
-            style={[pinkBlock, { width: LEVEL_BLOCK_WIDTH, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingRight: 36 }]}
+            style={[pinkBlock, { width: 110, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingRight: 10 }]}
             accessibilityLabel={`Level ${level}, ${state.totalXp} XP`}>
             <Text style={anton(14, HUD.bg)}>LEVEL</Text>
             <Text style={anton(56, HUD.bg)}>{level}</Text>
@@ -87,7 +71,7 @@ export function StatusCard() {
             </View>
           </View>
 
-          <View style={{ flex: 1, paddingVertical: 10, paddingRight: 12, paddingLeft: AVATAR_SIZE / 2 + 16, gap: 8 }}>
+          <View style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 12, gap: 8 }}>
             {f && sky ? (
               <View
                 style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
@@ -139,7 +123,6 @@ export function StatusCard() {
               ))}
             </Text>
           </View>
-          <Image source={AVATAR} style={AVATAR_STYLE} accessibilityLabel="Your avatar" />
         </View>
 
         <View style={{ backgroundColor: '#000', borderTopColor: HUD.panelEdge, borderTopWidth: 1, paddingVertical: 8, paddingHorizontal: 12 }}>
