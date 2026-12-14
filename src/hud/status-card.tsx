@@ -5,7 +5,7 @@ import { useGame } from '@/data/store';
 import { rankLevel, xpForRank } from '@/engine/rank';
 import { mapItems } from '@/map/items';
 import { useWeather } from '@/weather/use-weather';
-import { describe, weatherTip } from '@/weather/weather';
+import { describe, weatherParts } from '@/weather/weather';
 
 import { HEADER_FONT, HUD } from './palette';
 import { Button, T } from './ui';
@@ -58,9 +58,10 @@ export function StatusCard() {
   const netWorth = state.money.netWorth?.at(-1)?.value;
   const f = w.forecast;
   const sky = f ? describe(f.code, f.isDay) : null;
+  const parts = f ? weatherParts(f, stopsLeft) : null;
 
   const ticker = [
-    f ? weatherTip(f, stopsLeft).replace(/\.$/, '') : null,
+    parts?.advice ? parts.advice.replace(/\.$/, '') : null,
     stopsLeft ? `${stopsLeft} stop${stopsLeft === 1 ? '' : 's'} left` : null,
     stats.heat ? `XP cut ${stats.heat * 10}% by Heat` : `${toNext.toLocaleString('en-US')} XP to Level ${level + 1}`,
   ].filter(Boolean);
@@ -111,10 +112,11 @@ export function StatusCard() {
                 </View>
                 <View style={{ alignItems: 'flex-end' }}>
                   <T size={13}>
-                    {f.high}° / {f.low}°
+                    {f.high}° / {f.low}°{'  '}
+                    <Text style={{ color: HUD.skills, fontWeight: '700' }}>💧 {f.rainChance}%</Text>
                   </T>
-                  <T size={13} bold color={HUD.skills}>
-                    💧 {f.rainChance}%
+                  <T size={13} bold color={HUD.header}>
+                    {parts?.headline.toUpperCase()}
                   </T>
                 </View>
               </View>

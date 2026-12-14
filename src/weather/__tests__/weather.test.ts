@@ -1,6 +1,6 @@
 import { describe as suite, expect, it, vi } from 'vitest';
 
-import { describe, fetchForecast, forecastUrl, parseForecast, weatherTip, type Forecast } from '../weather';
+import { describe, fetchForecast, forecastUrl, parseForecast, weatherParts, weatherTip, type Forecast } from '../weather';
 
 const raw = (over: { code?: number; hourly?: number[]; max?: number; min?: number } = {}) => ({
   current: { time: '2026-12-14T13:15', temperature_2m: 41.6, weather_code: over.code ?? 2, is_day: 1 },
@@ -37,20 +37,21 @@ suite('weather', () => {
 
   it('warns about rain later and ties it to stops', () => {
     const f = parseForecast(raw({ hourly: hourly(16, 60) }));
-    expect(weatherTip(f, 2)).toBe('Rain likely after 4 PM. Plan outdoor stops early.');
-    expect(weatherTip(f, 0)).toBe('Rain likely after 4 PM.');
+    expect(weatherTip(f, 2)).toBe('Rain after 4 PM. Plan outdoor stops early.');
+    expect(weatherTip(f, 0)).toBe('Rain after 4 PM.');
   });
 
   it('says when rain now will ease', () => {
     const h = hourly(0, 5).map((_, i) => (i < 15 ? 80 : 5));
     const f = parseForecast(raw({ code: 61, hourly: h }));
-    expect(weatherTip(f, 1)).toBe('Raining now, easing around 3 PM. Push outdoor stops later if you can.');
+    expect(weatherParts(f, 1).headline).toBe('Raining now');
+    expect(weatherTip(f, 1)).toBe('Raining now. Easing around 3 PM. Push outdoor stops later if you can.');
   });
 
   it('covers dry, hot and cold days', () => {
     const f: Forecast = parseForecast(raw());
     expect(weatherTip(f, 1)).toBe('Dry all day. Good day to run your stops.');
-    expect(weatherTip(parseForecast(raw({ max: 94 })), 0)).toBe('Hot one, up to 94°.');
+    expect(weatherTip(parseForecast(raw({ max: 94 })), 0)).toBe('Hot, up to 94°.');
     expect(weatherTip(parseForecast(raw({ min: 18 })), 1)).toBe('Cold, down to 18°. Layer up for your stops.');
   });
 
