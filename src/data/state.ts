@@ -22,6 +22,8 @@ export type GameState = {
   stories: Story[];
   /** Your edits to built-in hustles (name, stat, XP), by hustle id. Applied wherever the hustle shows up. */
   hustleEdits: Record<string, HustleEdit>;
+  /** Your own side jobs (+ SIDE JOB). They show up every day alongside the built-in ones. */
+  sideJobs: MissionTemplate[];
   /** Hustles the player removed, as `id@date`, so they stay gone (calendar re-syncs included). */
   dismissed: string[];
   /** Addresses the player corrected on the Map tab: original location text → what to look up. */
@@ -45,6 +47,7 @@ export const INITIAL_STATE: GameState = {
   missions: [],
   stories: [],
   hustleEdits: {},
+  sideJobs: [],
   dismissed: [],
   locationFixes: {},
   homeAddress: '',
@@ -72,6 +75,8 @@ export type Action =
   | { type: 'removeStory'; storyId: string }
   | { type: 'editStory'; storyId: string; title: string; stat: StatKey; chapters: { id?: string; title: string }[] }
   | { type: 'editHustle'; id: string; edit: HustleEdit | null }
+  | { type: 'saveSideJob'; id?: string; title: string; stat: StatKey; xp: number }
+  | { type: 'removeSideJob'; id: string }
   | { type: 'editMission'; date: string; id: string; title: string; stat: StatKey; xp: number; location: string }
   | { type: 'completeMission'; date: string; id: string }
   | { type: 'toggleCash' }
@@ -84,7 +89,7 @@ const missionKey = (m: { id: string; acceptedOn: string }) => `${m.id}@${m.accep
 export function reducer(state: GameState, action: Action): GameState {
   switch (action.type) {
     case 'hydrate':
-      return { ...INITIAL_STATE, ...action.state, statXp: { ...INITIAL_STATE.statXp, ...action.state.statXp }, hustleEdits: action.state.hustleEdits ?? {} };
+      return { ...INITIAL_STATE, ...action.state, statXp: { ...INITIAL_STATE.statXp, ...action.state.statXp }, hustleEdits: action.state.hustleEdits ?? {}, sideJobs: action.state.sideJobs ?? [] };
     case 'logHealth': {
       const existing = state.healthDays.find((d) => d.date === action.date);
       const merged: HealthDay = { ...existing, ...action.data, date: action.date };
@@ -241,6 +246,18 @@ export function reducer(state: GameState, action: Action): GameState {
       if (!chapters.some((c) => !c.doneOn)) return state;
       return { ...state, stories: state.stories.map((s) => (s === story ? { ...s, title, stat: action.stat, chapters } : s)) };
     }
+    case 'saveSideJob': {
+      const title = action.title.trim();
+      if (!title) return state;
+      const xp = Math.max(5, Math.min(200, Math.round(action.xp) || 0));
+      if (action.id) {
+        return { ...state, sideJobs: state.sideJobs.map((j) => (j.id === action.id ? { ...j, title, stat: action.stat, xp } : j)) };
+      }
+      const job: MissionTemplate = { id: `side:${newId()}`, stat: action.stat, tier: 'hustle', title, xp };
+      return { ...state, sideJobs: [...state.sideJobs, job] };
+    }
+    case 'removeSideJob':
+      return { ...state, sideJobs: state.sideJobs.filter((j) => j.id !== action.id) };
     case 'editHustle': {
       const edits = { ...state.hustleEdits };
       const title = action.edit?.title.trim();

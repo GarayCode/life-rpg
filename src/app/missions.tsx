@@ -102,13 +102,17 @@ function MissionRow({
             onCancel={() => setConfirming(false)}
             onConfirm={() => {
               setConfirming(false);
-              dispatch({ type: 'dismissHustle', date: today, id: m.id });
+              // Your own side jobs are deleted for good; everything else is just hidden for today.
+              if (m.id.startsWith('side:')) dispatch({ type: 'removeSideJob', id: m.id });
+              else dispatch({ type: 'dismissHustle', date: today, id: m.id });
             }}
           />
         ) : null}
         {editable && editing ? (
           m.id.startsWith('custom:') ? (
             <EditCustomModal m={m} onClose={() => setEditing(false)} />
+          ) : m.id.startsWith('side:') ? (
+            <SideJobModal job={m} onClose={() => setEditing(false)} />
           ) : (
             <EditHustleModal m={m} optional={optional} onClose={() => setEditing(false)} />
           )
@@ -280,6 +284,37 @@ function EditCustomModal({ m, onClose }: { m: MissionTemplate; onClose: () => vo
       <StatPicker value={stat} onChange={setStat} />
       <Field label="XP (5–200)" value={xp} onChangeText={(v) => setXp(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
     </EditModal>
+  );
+}
+
+/** Create (no job) or edit one of your own side jobs: name, stat and XP. */
+function SideJobModal({ job, onClose }: { job?: MissionTemplate; onClose: () => void }) {
+  const { dispatch } = useGame();
+  const [title, setTitle] = useState(job?.title ?? '');
+  const [stat, setStat] = useState<StatKey>(job?.stat ?? 'skills');
+  const [xp, setXp] = useState(String(job?.xp ?? 30));
+  const xpNum = Number(xp);
+  const valid = title.trim().length > 0 && Number.isFinite(xpNum) && xpNum >= 5 && xpNum <= 200;
+  const save = () => {
+    dispatch({ type: 'saveSideJob', id: job?.id, title, stat, xp: xpNum });
+    onClose();
+  };
+  return (
+    <EditModal visible title={job ? 'Edit sidejob' : 'New sidejob'} onCancel={onClose} onSave={save} saveDisabled={!valid}>
+      <Field label="Name" placeholder="Read 10 pages" value={title} onChangeText={setTitle} />
+      <StatPicker value={stat} onChange={setStat} />
+      <Field label="XP (5–200)" value={xp} onChangeText={(v) => setXp(v.replace(/[^0-9]/g, ''))} keyboardType="number-pad" />
+    </EditModal>
+  );
+}
+
+function AddSideJob() {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button label="+ SIDE JOB" color={HUD.pink} filled width="50%" onPress={() => setOpen(true)} />
+      {open ? <SideJobModal onClose={() => setOpen(false)} /> : null}
+    </>
   );
 }
 
@@ -579,7 +614,7 @@ export default function MissionsScreen() {
     reputation: stats.reputation.score,
   };
   const board = dailyBoard(today, scores).map((m) => withEdits(m, state.hustleEdits));
-  const optional = optionalBoard(today, scores).map((m) => withEdits(m, state.hustleEdits));
+  const optional = [...optionalBoard(today, scores).map((m) => withEdits(m, state.hustleEdits)), ...state.sideJobs];
   const custom = state.missions.filter((m) => m.id.startsWith('custom:') && m.acceptedOn === today);
   const motivation = currentMotivation(today);
   const todayLabel = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', {
@@ -619,8 +654,9 @@ export default function MissionsScreen() {
           <T muted variant="label">Side jobs for extra XP. Increase your skills and reputation.</T>
         </View>
         {optional.map((m) => (
-          <MissionRow key={m.id} m={m} optional editable card />
+          <MissionRow key={m.id} m={m} optional editable card removable={m.id.startsWith('side:')} />
         ))}
+        <AddSideJob />
       </Panel>
     </Screen>
   );

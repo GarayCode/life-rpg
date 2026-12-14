@@ -83,3 +83,16 @@ describe('uncompleteChapter', () => {
     expect(s.statXp.skills).toBe(0);
   });
 });
+
+describe('side jobs', () => {
+  it('adds, edits and removes your own side jobs', () => {
+    let s = reducer(INITIAL_STATE, { type: 'saveSideJob', title: ' Read 10 pages ', stat: 'skills', xp: 30 });
+    const id = s.sideJobs[0].id;
+    expect(id.startsWith('side:')).toBe(true);
+    expect(s.sideJobs[0]).toMatchObject({ title: 'Read 10 pages', stat: 'skills', xp: 30 });
+    s = reducer(s, { type: 'saveSideJob', id, title: 'Read 20 pages', stat: 'skills', xp: 500 });
+    expect(s.sideJobs[0]).toMatchObject({ id, title: 'Read 20 pages', xp: 200 });
+    s = reducer(s, { type: 'removeSideJob', id });
+    expect(s.sideJobs).toEqual([]);
+  });
+});
