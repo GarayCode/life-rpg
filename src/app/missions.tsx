@@ -11,6 +11,7 @@ import { dailyBoard, HUSTLES, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BO
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { ConfirmModal } from '@/hud/confirm-modal';
 import { EditModal } from '@/hud/edit-modal';
+import { moveTo, ReorderList } from '@/hud/reorder-list';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, ENTRY_CARD, Field, ITEM_TITLE, Panel, Screen, SECTION_GAP, SECTION_INTRO_GAP, SectionIntro, SectionSubtitle, T, TextAction, styles } from '@/hud/ui';
 import { TAP_TARGET, TYPE } from '@/hud/type';
@@ -328,15 +329,6 @@ function EditHustleModal({ m, optional, onClose }: { m: MissionTemplate; optiona
   );
 }
 
-/** Returns a copy with item i moved one place up (-1) or down (+1); unchanged at the ends. */
-function moveItem<T>(list: T[], i: number, d: -1 | 1): T[] {
-  const j = i + d;
-  if (j < 0 || j >= list.length) return list;
-  const next = [...list];
-  [next[i], next[j]] = [next[j], next[i]];
-  return next;
-}
-
 /** Edit a story: goal, stat and chapters. Chapters can be reordered; finished ones keep their done state and can't be removed. */
 function EditStoryModal({ story, onClose }: { story: Story; onClose: () => void }) {
   const { dispatch } = useGame();
@@ -355,25 +347,31 @@ function EditStoryModal({ story, onClose }: { story: Story; onClose: () => void 
     <EditModal visible title="Edit mission" onCancel={onClose} onSave={save} saveDisabled={!valid}>
       <Field label="Goal" value={title} onChangeText={setTitle} />
       <StatPicker value={stat} onChange={setStat} />
-      {chapters.map((c, i) => (
-        <View key={c.key} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
-          <View style={{ flex: 1 }}>
-            <Field
-              label={`Chapter ${i + 1}${c.done ? ' · done' : ''}`}
-              value={c.title}
-              onChangeText={(v) => setChapters((cs) => cs.map((x, j) => (j === i ? { ...x, title: v } : x)))}
-            />
+      <T muted variant="caption">
+        Press and hold a chapter to drag it into a new order.
+      </T>
+      <ReorderList
+        items={chapters}
+        keyOf={(c) => c.key}
+        onMove={(from, to) => setChapters((cs) => moveTo(cs, from, to))}
+        renderItem={(c, i) => (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
+            <View style={{ flex: 1 }}>
+              <Field
+                label={`Chapter ${i + 1}${c.done ? ' · done' : ''}`}
+                value={c.title}
+                onChangeText={(v) => setChapters((cs) => cs.map((x, j) => (j === i ? { ...x, title: v } : x)))}
+              />
+            </View>
+            {/* Finished chapters can move but not be deleted; the spacer keeps the column lined up. */}
+            {c.done ? (
+              <View style={{ minWidth: 28 }} />
+            ) : (
+              <ChapterTool label="✕" a11y={`Delete chapter ${i + 1}`} onPress={() => setChapters((cs) => cs.filter((_, j) => j !== i))} />
+            )}
           </View>
-          <ChapterTool label="↑" a11y={`Move chapter ${i + 1} up`} disabled={i === 0} onPress={() => setChapters((cs) => moveItem(cs, i, -1))} />
-          <ChapterTool label="↓" a11y={`Move chapter ${i + 1} down`} disabled={i === chapters.length - 1} onPress={() => setChapters((cs) => moveItem(cs, i, 1))} />
-          {/* Finished chapters can move but not be deleted; the spacer keeps the column lined up. */}
-          {c.done ? (
-            <View style={{ minWidth: 28 }} />
-          ) : (
-            <ChapterTool label="✕" a11y={`Delete chapter ${i + 1}`} onPress={() => setChapters((cs) => cs.filter((_, j) => j !== i))} />
-          )}
-        </View>
-      ))}
+        )}
+      />
       <Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, { key: `new-${Date.now().toString(36)}`, title: '' }])} />
       {!openLeft ? (
         <T muted variant="caption">
@@ -384,7 +382,7 @@ function EditStoryModal({ story, onClose }: { story: Story; onClose: () => void 
   );
 }
 
-/** Small ↑ ↓ ✕ controls beside a chapter field. */
+/** Small ✕ control beside a chapter field. */
 function ChapterTool({ label, a11y, onPress, disabled }: { label: string; a11y: string; onPress: () => void; disabled?: boolean }) {
   return (
     <Pressable
@@ -454,26 +452,34 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
           </T>
         ) : null}
       </View>
-      {chapters.map((c, i) => (
-        <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
-          <View style={{ flex: 1 }}>
-            <Field
-              label={`Chapter ${i + 1}`}
-              placeholder={i === 0 ? 'List every card and balance' : ''}
-              value={c}
-              onChangeText={(v) => setChapters((cs) => cs.map((x, j) => (j === i ? v : x)))}
+      <ReorderList
+        items={chapters}
+        keyOf={(_, i) => `${i}`}
+        onMove={(from, to) => setChapters((cs) => moveTo(cs, from, to))}
+        renderItem={(c, i) => (
+          <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
+            <View style={{ flex: 1 }}>
+              <Field
+                label={`Chapter ${i + 1}`}
+                placeholder={i === 0 ? 'List every card and balance' : ''}
+                value={c}
+                onChangeText={(v) => setChapters((cs) => cs.map((x, j) => (j === i ? v : x)))}
+              />
+            </View>
+            <ChapterTool
+              label="✕"
+              a11y={`Remove chapter ${i + 1}`}
+              disabled={chapters.length <= 1}
+              onPress={() => setChapters((cs) => cs.filter((_, j) => j !== i))}
             />
           </View>
-          <ChapterTool label="↑" a11y={`Move chapter ${i + 1} up`} disabled={i === 0} onPress={() => setChapters((cs) => moveItem(cs, i, -1))} />
-          <ChapterTool label="↓" a11y={`Move chapter ${i + 1} down`} disabled={i === chapters.length - 1} onPress={() => setChapters((cs) => moveItem(cs, i, 1))} />
-          <ChapterTool
-            label="✕"
-            a11y={`Remove chapter ${i + 1}`}
-            disabled={chapters.length <= 1}
-            onPress={() => setChapters((cs) => cs.filter((_, j) => j !== i))}
-          />
-        </View>
-      ))}
+        )}
+      />
+      {chapters.length > 1 ? (
+        <T muted variant="caption">
+          Press and hold a chapter to drag it into a new order.
+        </T>
+      ) : null}
       <View style={styles.row}>
         <Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, ''])} />
         <Button small label="Start mission" color={HUD[stat]} onPress={save} />
