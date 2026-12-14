@@ -115,7 +115,11 @@ function MissionRow({
         ) : null}
       </View>
       {taken ? <FocusStar m={taken} /> : null}
-      <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => setConfirmingDone(true)} />
+      {taken?.status === 'active' && taken.started ? (
+        <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => setConfirmingDone(true)} />
+      ) : (
+        <Button small width={ACTION_WIDTH} label="Start" color={HUD.action} onPress={() => dispatch({ type: 'startMission', date: today, mission: m, optional })} />
+      )}
       <ConfirmModal
         visible={confirmingDone}
         title={optional ? 'Sidejob complete?' : 'Mission complete?'}
