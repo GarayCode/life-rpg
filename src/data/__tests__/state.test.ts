@@ -152,3 +152,12 @@ describe('toggleStoryCollapsed', () => {
     expect(s.stories[0].collapsed).toBe(false);
   });
 });
+
+describe('moveStory', () => {
+  it('reorders unfinished stories and keeps finished ones', () => {
+    let s = INITIAL_STATE;
+    for (const t of ['A', 'B', 'C']) s = reducer(s, { type: 'addStory', date: D, title: t, stat: 'money', chapters: ['x'] });
+    s = reducer(s, { type: 'moveStory', storyId: s.stories[0].id, toIndex: 2 });
+    expect(s.stories.map((x) => x.title)).toEqual(['B', 'C', 'A']);
+  });
+});
