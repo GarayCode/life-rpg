@@ -84,8 +84,19 @@ export const ENTRY_CARD = {
 export const ITEM_TITLE = { color: HUD.text, fontFamily: HEADER_FONT, ...TYPE.itemTitle, letterSpacing: 0.5 } as const;
 
 /** A floating entry card. */
-export function Card({ children, gap = 6, style }: { children: ReactNode; gap?: number; style?: StyleProp<ViewStyle> }) {
-  return <View style={[ENTRY_CARD, { gap }, style]}>{children}</View>;
+export function Card({
+  children,
+  gap = 6,
+  noAccent,
+  style,
+}: {
+  children: ReactNode;
+  gap?: number;
+  /** Drop the pink top line (plain edge all round). */
+  noAccent?: boolean;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return <View style={[ENTRY_CARD, { gap }, noAccent ? { borderTopColor: HUD.panelEdge, borderTopWidth: 1 } : null, style]}>{children}</View>;
 }
 
 /** Entry title in caps, header font. */
