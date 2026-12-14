@@ -89,21 +89,28 @@ const hourLabel = (iso: string) => {
 const isWet = (code: number) => /Drizzle|Rain|Snow|Thunder/.test(describe(code).label);
 
 /**
- * One line that ties the weather to the rest of today's stops.
- * `stopsLeft` is how many of Today's Stops are not done yet.
+ * A short headline ("Raining now", "Rain after 4 PM") for the weather row, and advice that ties it
+ * to the rest of today's stops. `stopsLeft` is how many of Today's Stops are not done yet.
  */
-export function weatherTip(f: Forecast, stopsLeft: number): string {
+export function weatherParts(f: Forecast, stopsLeft: number): { headline: string; advice: string } {
   const stops = stopsLeft > 0;
   const snow = /Snow/.test(describe(f.code).label);
   if (isWet(f.code)) {
     const dryAt = f.hourly.find((h) => h.chance < RAIN_LIKELY / 2);
-    const what = snow ? 'Snowing' : 'Raining';
-    if (dryAt && dryAt !== f.hourly[0]) return `${what} now, easing around ${hourLabel(dryAt.time)}.${stops ? ' Push outdoor stops later if you can.' : ''}`;
-    return `${what} now.${stops ? ' Bring a jacket for your stops.' : ''}`;
+    const headline = `${snow ? 'Snowing' : 'Raining'} now`;
+    if (dryAt && dryAt !== f.hourly[0])
+      return { headline, advice: `Easing around ${hourLabel(dryAt.time)}.${stops ? ' Push outdoor stops later if you can.' : ''}` };
+    return { headline, advice: stops ? 'Bring a jacket for your stops.' : '' };
   }
   const wetAt = f.hourly.find((h) => h.chance >= RAIN_LIKELY);
-  if (wetAt) return `Rain likely after ${hourLabel(wetAt.time)}.${stops ? ' Plan outdoor stops early.' : ''}`;
-  if (f.high >= 90) return `Hot one, up to ${f.high}°.${stops ? ' Bring water for your stops.' : ''}`;
-  if (f.low <= 25) return `Cold, down to ${f.low}°.${stops ? ' Layer up for your stops.' : ''}`;
-  return `Dry all day.${stops ? ' Good day to run your stops.' : ''}`;
+  if (wetAt) return { headline: `Rain after ${hourLabel(wetAt.time)}`, advice: stops ? 'Plan outdoor stops early.' : '' };
+  if (f.high >= 90) return { headline: `Hot, up to ${f.high}°`, advice: stops ? 'Bring water for your stops.' : '' };
+  if (f.low <= 25) return { headline: `Cold, down to ${f.low}°`, advice: stops ? 'Layer up for your stops.' : '' };
+  return { headline: 'Dry all day', advice: stops ? 'Good day to run your stops.' : '' };
+}
+
+/** Headline and advice as one line. */
+export function weatherTip(f: Forecast, stopsLeft: number): string {
+  const { headline, advice } = weatherParts(f, stopsLeft);
+  return `${headline}.${advice ? ` ${advice}` : ''}`;
 }
