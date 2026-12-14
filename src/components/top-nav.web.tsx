@@ -56,6 +56,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.two,
   },
+  // Logo left out of the menu for now; the asset stays at assets/images/logo-neon.png.
   innerNarrow: { paddingHorizontal: Spacing.one, gap: 0, justifyContent: 'space-between' },
   pressed: { opacity: 0.7 },
   button: {
