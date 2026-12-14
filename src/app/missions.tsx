@@ -547,7 +547,7 @@ function MyStory() {
   const [finishing, setFinishing] = useState<{ storyId: string; chapterId: string } | null>(null);
   const finishingStory = state.stories.find((s) => s.id === finishing?.storyId);
   const active = state.stories.filter((s) => !s.completedOn);
-  const done = state.stories.filter((s) => s.completedOn);
+  // Finished stories leave the list once confirmed; their data and XP stay saved.
   return (
     <Panel title="My story">
       <SectionIntro>
@@ -627,16 +627,6 @@ function MyStory() {
           );
         }}
       />
-      {done.length ? (
-        // Finished stories sit as a tight list rather than spaced like cards.
-        <View style={{ gap: 2 }}>
-          {done.map((s) => (
-            <T key={s.id} variant="label" color={HUD[s.stat]}>
-              ★ {s.title} · finished {s.completedOn}
-            </T>
-          ))}
-        </View>
-      ) : null}
       <ConfirmModal
         visible={!!removingStory}
         title="Remove?"
