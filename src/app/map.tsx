@@ -89,6 +89,13 @@ export default function MapScreen() {
     [items, routeIndex],
   );
 
+  /** Today's remaining stops in the planned order (or time order until the plan is ready), as a Google Maps route. */
+  const openInGoogleMaps = () => {
+    const ids = route.plan?.order ?? placed.filter((p) => !p.done).map((p) => p.id);
+    const addrs = ids.map((id) => byId.get(id)?.location).filter((a): a is string => !!a);
+    if (addrs.length) Linking.openURL(googleMapsRoute(addrs, start ?? undefined));
+  };
+
   const locateMe = () => {
     if (Platform.OS !== 'web' || !navigator.geolocation) return setMeError('Location is not available here.');
     navigator.geolocation.getCurrentPosition(
@@ -119,7 +126,17 @@ export default function MapScreen() {
               </View>
             ))}
           </View>
-          <Button label="Show My Location" color={HUD.pink} filled onPress={locateMe} />
+          {/* Both buttons share one line; on a phone they shrink and their labels wrap rather than running off the edge. */}
+          <View style={{ flexDirection: 'row', gap: 8, flexShrink: 1, maxWidth: '100%' }}>
+            <View style={{ flexShrink: 1 }}>
+              <Button small label="Show My Location" color={HUD.pink} filled onPress={locateMe} />
+            </View>
+            {placed.some((p) => !p.done) ? (
+              <View style={{ flexShrink: 1 }}>
+                <Button small label="Route in Google Maps" color={HUD.pink} filled onPress={openInGoogleMaps} />
+              </View>
+            ) : null}
+          </View>
         </View>
         {meError ? (
           <T variant="caption" color={HUD.heat}>
@@ -228,10 +245,7 @@ export default function MapScreen() {
             color={HUD.pink}
             filled
             width="70%"
-            onPress={() => {
-              const addrs = (route.plan?.order ?? []).map((id) => byId.get(id)?.location).filter((a): a is string => !!a);
-              if (addrs.length) Linking.openURL(googleMapsRoute(addrs, start ?? undefined));
-            }}
+            onPress={openInGoogleMaps}
           />
         ) : null}
       </Panel>
