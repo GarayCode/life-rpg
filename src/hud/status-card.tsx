@@ -1,0 +1,136 @@
+import { useMemo } from 'react';
+import { Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
+
+import { useGame } from '@/data/store';
+import { rankLevel, xpForRank } from '@/engine/rank';
+import { mapItems } from '@/map/items';
+import { useWeather } from '@/weather/use-weather';
+import { describe, weatherTip } from '@/weather/weather';
+
+import { HEADER_FONT, HUD } from './palette';
+import { Button, Panel, T } from './ui';
+
+const PINK_GRADIENT = `linear-gradient(160deg, ${HUD.pink} 0%, #B3125F 100%)`;
+/** Hot pink gradient: CSS on web, the experimental gradient style on native, solid pink where neither works. */
+const pinkBlock: ViewStyle = {
+  backgroundColor: HUD.pink,
+  ...(Platform.OS === 'web'
+    ? ({ backgroundImage: PINK_GRADIENT, clipPath: 'polygon(0 0, 100% 0, 86% 100%, 0 100%)' } as object)
+    : ({ experimental_backgroundImage: PINK_GRADIENT } as object)),
+};
+
+const anton = (size: number, color: string = HUD.text) => ({
+  fontFamily: HEADER_FONT,
+  fontSize: size,
+  lineHeight: Math.round(size * 1.15),
+  color,
+  letterSpacing: 0.5,
+});
+const cash = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
+
+/** One section for Rank, Weather and Cash: a pink level block on the left, weather and cash on the right, and a ticker below. */
+export function StatusCard() {
+  const { state, stats, today, dispatch } = useGame();
+  const w = useWeather(state.homeAddress);
+  const stopsLeft = useMemo(() => mapItems(state, today).filter((i) => !i.done).length, [state, today]);
+  const level = rankLevel(state.totalXp);
+  const toNext = xpForRank(level + 1) - state.totalXp;
+  const netWorth = state.money.netWorth?.at(-1)?.value;
+  const f = w.forecast;
+  const sky = f ? describe(f.code, f.isDay) : null;
+
+  const ticker = [
+    f ? weatherTip(f, stopsLeft).replace(/\.$/, '') : null,
+    stopsLeft ? `${stopsLeft} stop${stopsLeft === 1 ? '' : 's'} left` : null,
+    stats.heat ? `XP cut ${stats.heat * 10}% by Heat` : `${toNext.toLocaleString('en-US')} XP to Level ${level + 1}`,
+  ].filter(Boolean);
+
+  return (
+    <Panel title="Status">
+      <View
+        style={{
+          backgroundColor: HUD.bg,
+          borderColor: HUD.panelEdge,
+          borderWidth: 1,
+          borderTopColor: HUD.pink,
+          borderTopWidth: 3,
+          borderRadius: 4,
+          overflow: 'hidden',
+        }}>
+        <View style={{ flexDirection: 'row' }}>
+          <View
+            style={[pinkBlock, { width: 110, alignItems: 'center', justifyContent: 'center', paddingVertical: 12, paddingRight: 10 }]}
+            accessibilityLabel={`Level ${level}, ${state.totalXp} XP`}>
+            <Text style={anton(14, HUD.bg)}>LEVEL</Text>
+            <Text style={anton(56, HUD.bg)}>{level}</Text>
+            <Text style={{ color: HUD.bg, fontSize: 12, fontWeight: '700' }}>{state.totalXp.toLocaleString('en-US')} XP</Text>
+            <View style={{ width: 70, height: 5, backgroundColor: 'rgba(0,0,0,0.3)', borderRadius: 3, marginTop: 6 }}>
+              <View
+                style={{ width: `${Math.max(0, Math.min(1, stats.rankProgress)) * 100}%`, height: 5, backgroundColor: HUD.bg, borderRadius: 3 }}
+              />
+            </View>
+          </View>
+
+          <View style={{ flex: 1, paddingVertical: 10, paddingHorizontal: 12, gap: 8 }}>
+            {f && sky ? (
+              <View
+                style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}
+                accessibilityLabel={`${sky.label}, ${f.temp} degrees`}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+                  <Text style={{ fontSize: 24 }}>{sky.icon}</Text>
+                  <Text style={anton(26)}>{f.temp}°</Text>
+                </View>
+                <View style={{ alignItems: 'flex-end' }}>
+                  <T size={13}>
+                    {f.high}° / {f.low}°
+                  </T>
+                  <T size={13} bold color={HUD.skills}>
+                    💧 {f.rainChance}%
+                  </T>
+                </View>
+              </View>
+            ) : (
+              <View style={{ gap: 6 }}>
+                <T muted size={12}>
+                  {w.loading ? 'Checking the sky…' : (w.error ?? 'Share your location or add your home for weather.')}
+                </T>
+                {w.useMyLocation && !w.loading ? <Button small label="Use my location" color={HUD.text} onPress={w.useMyLocation} /> : null}
+              </View>
+            )}
+
+            <Pressable
+              onPress={() => dispatch({ type: 'toggleCash' })}
+              accessibilityRole="button"
+              accessibilityHint="Shows or hides your balances"
+              style={{ borderTopColor: HUD.panelEdge, borderTopWidth: 1, paddingTop: 8, flexDirection: 'row', justifyContent: 'space-between' }}>
+              <View>
+                <T muted size={12}>ON HAND</T>
+                <Text style={anton(24, HUD.money)}>
+                  {state.cashHidden ? '••••' : state.money.liquidCash !== undefined ? cash(state.money.liquidCash) : '—'}
+                </Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <T muted size={12}>NET</T>
+                <Text style={anton(17)}>{state.cashHidden ? '••••' : netWorth !== undefined ? cash(netWorth) : '—'}</Text>
+              </View>
+            </Pressable>
+
+            <Text style={{ fontSize: 14, letterSpacing: 2, textAlign: 'right' }} accessibilityLabel={`Heat ${stats.heat} of 5`}>
+              {Array.from({ length: 5 }, (_, i) => (
+                <Text key={i} style={{ color: i < stats.heat ? HUD.heat : HUD.panelEdge }}>
+                  ★
+                </Text>
+              ))}
+            </Text>
+          </View>
+        </View>
+
+        <View style={{ backgroundColor: '#000', borderTopColor: HUD.panelEdge, borderTopWidth: 1, paddingVertical: 8, paddingHorizontal: 12 }}>
+          <Text numberOfLines={2} style={{ color: HUD.header, fontSize: 13, fontWeight: '500' }}>
+            ▸ {ticker.join('  ·  ').toUpperCase()}
+          </Text>
+        </View>
+      </View>
+    </Panel>
+  );
+}
