@@ -425,7 +425,8 @@ export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
       }
       const b = new g.LatLngBounds();
       points.forEach((p) => b.extend(p));
-      m.fitBounds(b, { top: 50, bottom: 50, left: 50, right: 50 });
+      // Extra room on the right for the zoom buttons.
+      m.fitBounds(b, { top: 50, bottom: 50, left: 50, right: 80 });
       // Stops a block apart shouldn't zoom in to street level.
       g.event.addListenerOnce(m, 'idle', () => (m.getZoom() ?? 0) > 16 && m.setZoom(16));
     }, 350);
