@@ -7,6 +7,7 @@ import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
 import { GameProvider } from '@/data/store';
+import { CelebrationProvider } from '@/hud/celebrate';
 import { HUD } from '@/hud/palette';
 
 SplashScreen.preventAutoHideAsync();
@@ -22,8 +23,10 @@ export default function RootLayout() {
       <ThemeProvider value={theme}>
         <GameProvider>
           <StatusBar style="light" />
-          <AnimatedSplashOverlay />
-          <AppTabs />
+          <CelebrationProvider>
+            <AnimatedSplashOverlay />
+            <AppTabs />
+          </CelebrationProvider>
         </GameProvider>
       </ThemeProvider>
     </GestureHandlerRootView>

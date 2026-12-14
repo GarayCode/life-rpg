@@ -9,6 +9,7 @@ import { useGame } from '@/data/store';
 import { currentMotivation } from '@/game/motivation';
 import { dailyBoard, HUSTLES, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate, type Story } from '@/game/missions';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
+import { useCelebrate } from '@/hud/celebrate';
 import { ConfirmModal } from '@/hud/confirm-modal';
 import { EditModal } from '@/hud/edit-modal';
 import { moveTo, ReorderList } from '@/hud/reorder-list';
@@ -50,10 +51,12 @@ function MissionRow({
   const [confirming, setConfirming] = useState(false);
   const [confirmingDone, setConfirmingDone] = useState(false);
   const [editing, setEditing] = useState(false);
+  const celebrate = useCelebrate();
   // Finished missions leave the list once confirmed (still saved for XP).
   if (taken?.status === 'completed') return null;
   const complete = () => {
     setConfirmingDone(false);
+    celebrate();
     if (!taken) dispatch({ type: 'acceptMission', date: today, mission: m, optional });
     dispatch({ type: 'completeMission', date: today, id: m.id });
   };
@@ -546,6 +549,7 @@ function MyStory() {
   const removingStory = state.stories.find((s) => s.id === removingId);
   const [finishing, setFinishing] = useState<{ storyId: string; chapterId: string } | null>(null);
   const finishingStory = state.stories.find((s) => s.id === finishing?.storyId);
+  const celebrate = useCelebrate();
   const active = state.stories.filter((s) => !s.completedOn);
   // Finished stories leave the list once confirmed; their data and XP stay saved.
   return (
@@ -645,7 +649,10 @@ function MyStory() {
         confirmColor={HUD.pink}
         onCancel={() => setFinishing(null)}
         onConfirm={() => {
-          if (finishing) dispatch({ type: 'completeChapter', date: today, ...finishing });
+          if (finishing) {
+            celebrate();
+            dispatch({ type: 'completeChapter', date: today, ...finishing });
+          }
           setFinishing(null);
         }}
       />
