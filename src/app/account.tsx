@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { View } from 'react-native';
 
 import { useGame } from '@/data/store';
+import { AutoCarryPanel } from '@/todo/components';
 import { ConfirmModal } from '@/hud/confirm-modal';
 import { HUD } from '@/hud/palette';
 import { Button, Card, CardTitle, Field, Panel, Screen, SECTION_GAP, SectionIntro, T, TextAction } from '@/hud/ui';
@@ -156,6 +157,7 @@ export default function AccountScreen() {
       )}
       <HomePanel />
       <GoogleCalendarPanel />
+      <AutoCarryPanel />
       <Panel title="Data">
         <SectionIntro>Clears everything logged on this device.</SectionIntro>
         <Button label="Reset local data" color={HUD.health} width="60%" onPress={() => setResetting(true)} />
