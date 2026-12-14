@@ -1,61 +1,20 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { useGame } from '@/data/store';
 import { HUD, STAT_LABELS, SUB_LABELS, type StatKey } from '@/hud/palette';
+import { StatusCard } from '@/hud/status-card';
 import { Bar, Panel, Screen, T } from '@/hud/ui';
 
 const STATS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
-function formatCash(n: number) {
-  return `$${Math.round(n).toLocaleString('en-US')}`;
-}
-
 export default function HudScreen() {
-  const { state, stats, dispatch } = useGame();
+  const { stats } = useGame();
   const [open, setOpen] = useState<StatKey | null>(null);
-  const netWorth = state.money.netWorth?.at(-1)?.value;
 
   return (
     <Screen>
-      <Panel>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View>
-            <T muted size={12}>RANK</T>
-            <T size={34} bold>{stats.rank}</T>
-          </View>
-          <View style={{ alignItems: 'flex-end' }} accessibilityLabel={`Heat ${stats.heat} of 5`}>
-            <T muted size={12}>HEAT</T>
-            <Text style={{ fontSize: 22, letterSpacing: 2 }}>
-              {Array.from({ length: 5 }, (_, i) => (
-                <Text key={i} style={{ color: i < stats.heat ? HUD.heat : HUD.panelEdge }}>★</Text>
-              ))}
-            </Text>
-          </View>
-        </View>
-        <Bar value={stats.rankProgress} color={HUD.xp} height={6} />
-        <T muted size={12}>
-          {state.totalXp.toLocaleString('en-US')} XP lifetime{stats.heat ? ` · XP cut ${stats.heat * 10}% by Heat` : ''}
-        </T>
-      </Panel>
-
-      <Pressable onPress={() => dispatch({ type: 'toggleCash' })} accessibilityRole="button" accessibilityHint="Shows or hides your balances">
-        <Panel>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <View>
-              <T muted size={12}>CASH</T>
-              <T size={22} bold color={HUD.money}>
-                {state.cashHidden ? '••••' : state.money.liquidCash !== undefined ? formatCash(state.money.liquidCash) : '—'}
-              </T>
-            </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <T muted size={12}>NET WORTH</T>
-              <T size={22} bold>{state.cashHidden ? '••••' : netWorth !== undefined ? formatCash(netWorth) : '—'}</T>
-            </View>
-          </View>
-          <T muted size={12}>Tap to {state.cashHidden ? 'show' : 'hide'}</T>
-        </Panel>
-      </Pressable>
+      <StatusCard />
 
       <Panel title="Stats">
         {STATS.map((key) => {
