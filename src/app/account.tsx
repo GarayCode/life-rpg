@@ -14,7 +14,7 @@ function SignIn() {
   const [status, setStatus] = useState<string | null>(null);
   if (!supabase) {
     return (
-      <Panel title="Account">
+      <Panel title="Profile">
         <Card>
           <CardTitle>Local mode</CardTitle>
           <T muted variant="label">
@@ -144,7 +144,7 @@ export default function AccountScreen() {
   return (
     <Screen gap={SECTION_GAP}>
       {session ? (
-        <Panel title="Account">
+        <Panel title="Profile">
           <Card>
             <CardTitle>Signed in</CardTitle>
             <T variant="label">{session.user.email}</T>
