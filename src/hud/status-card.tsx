@@ -1,5 +1,5 @@
-import { useMemo } from 'react';
-import { Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Image, Platform, Pressable, Text, View, type ViewStyle } from 'react-native';
 
 import { useGame } from '@/data/store';
 import { rankLevel, xpForRank } from '@/engine/rank';
@@ -19,7 +19,25 @@ const pinkBlock: ViewStyle = {
     : ({ experimental_backgroundImage: PINK_GRADIENT } as object)),
 };
 
-const anton = (size: number, color: string = HUD.text) => ({
+const BANNER = require('@/assets/images/status-banner.jpg');
+/** Shown on the banner. The app has no player name setting yet. */
+const PLAYER_NAME = 'SAM';
+const CARD_FRAME: ViewStyle = {
+  borderColor: HUD.panelEdge,
+  borderWidth: 1,
+  borderTopColor: HUD.pink,
+  borderTopWidth: 3,
+  borderRadius: 4,
+  overflow: 'hidden',
+};
+/** Darkens the bottom of the banner so the name reads. */
+const gradientFade = (
+  Platform.OS === 'web'
+    ? { backgroundImage: 'linear-gradient(transparent, rgba(11,13,18,0.85))' }
+    : { experimental_backgroundImage: 'linear-gradient(transparent, rgba(11,13,18,0.85))' }
+) as object;
+
+const anton =(size: number, color: string = HUD.text) => ({
   fontFamily: HEADER_FONT,
   fontSize: size,
   lineHeight: Math.round(size * 1.15),
@@ -32,6 +50,7 @@ const cash = (n: number) => `$${Math.round(n).toLocaleString('en-US')}`;
 export function StatusCard() {
   const { state, stats, today, dispatch } = useGame();
   const w = useWeather(state.homeAddress);
+  const [cardHeight, setCardHeight] = useState<number | null>(null);
   const stopsLeft = useMemo(() => mapItems(state, today).filter((i) => !i.done).length, [state, today]);
   const level = rankLevel(state.totalXp);
   const toNext = xpForRank(level + 1) - state.totalXp;
@@ -46,8 +65,16 @@ export function StatusCard() {
   ].filter(Boolean);
 
   return (
-    <View>
+    <View style={{ gap: 10 }}>
+      <View style={[CARD_FRAME, { height: cardHeight ?? 176 }]}>
+        <Image source={BANNER} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Your banner" />
+        <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 60, ...gradientFade }} />
+        <Text style={[anton(26), { position: 'absolute', left: 12, bottom: 8, textShadowColor: '#000', textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } }]}>
+          {PLAYER_NAME}
+        </Text>
+      </View>
       <View
+        onLayout={(e) => setCardHeight(Math.round(e.nativeEvent.layout.height))}
         style={{
           backgroundColor: HUD.bg,
           borderColor: HUD.panelEdge,
