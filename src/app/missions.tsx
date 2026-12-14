@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Image, Pressable, Text, View } from 'react-native';
 
+import { suggestChapters } from '@/ai/suggest-chapters';
 import { addDays, localToday } from '@/data/dates';
 import { computeStats } from '@/data/stats';
 import { withEdits, type HustleEdit } from '@/data/state';
@@ -378,15 +379,56 @@ function EditStoryModal({ story, onClose }: { story: Story; onClose: () => void 
   );
 }
 
+/** Small ↑ ↓ ✕ controls beside a chapter field. */
+function ChapterTool({ label, a11y, onPress, disabled }: { label: string; a11y: string; onPress: () => void; disabled?: boolean }) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={a11y}
+      disabled={disabled}
+      onPress={onPress}
+      hitSlop={4}
+      style={{ minWidth: 28, minHeight: TAP_TARGET, alignItems: 'center', justifyContent: 'center', opacity: disabled ? 0.25 : 1 }}>
+      <Text style={{ color: HUD.muted, fontSize: TYPE.body.fontSize }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function NewStoryForm({ onDone }: { onDone: () => void }) {
   const { today, dispatch } = useGame();
   const [title, setTitle] = useState('');
   const [stat, setStat] = useState<StatKey>('money');
   const [chapters, setChapters] = useState(['', '', '']);
+  const [suggesting, setSuggesting] = useState(false);
+  const [note, setNote] = useState('');
+  const [beforeSuggest, setBeforeSuggest] = useState<string[] | null>(null);
   const save = () => {
     dispatch({ type: 'addStory', date: today, title, stat, chapters });
     onDone();
   };
+  // Only runs when the player taps Suggest chapters; manual entry is the default.
+  const suggest = async () => {
+    if (suggesting) return;
+    setSuggesting(true);
+    setNote('');
+    const res = await suggestChapters(title, stat);
+    setSuggesting(false);
+    if (res.ok) {
+      setBeforeSuggest(chapters);
+      setChapters(res.chapters);
+      setNote('Suggested by Claude. Edit, reorder or remove any chapter.');
+    } else {
+      setNote(res.message);
+    }
+  };
+  const move = (i: number, d: number) =>
+    setChapters((cs) => {
+      const j = i + d;
+      if (j < 0 || j >= cs.length) return cs;
+      const next = [...cs];
+      [next[i], next[j]] = [next[j], next[i]];
+      return next;
+    });
   return (
     <View style={{ gap: 10 }}>
       <Field label="Goal" placeholder="Get out of credit card debt" value={title} onChangeText={setTitle} />
@@ -395,14 +437,45 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
           <Button key={k} small label={STAT_LABELS[k]} color={stat === k ? HUD[k] : HUD.muted} onPress={() => setStat(k)} />
         ))}
       </View>
+      <View style={{ gap: 4 }}>
+        <View style={styles.row}>
+          <Button small label={suggesting ? 'Thinking…' : '✦ Suggest chapters'} color={title.trim() ? HUD.pink : HUD.muted} onPress={suggest} />
+          {beforeSuggest ? (
+            <TextAction
+              label="Undo suggestions"
+              onPress={() => {
+                setChapters(beforeSuggest);
+                setBeforeSuggest(null);
+                setNote('');
+              }}
+            />
+          ) : null}
+        </View>
+        {note ? (
+          <T muted variant="caption">
+            {note}
+          </T>
+        ) : null}
+      </View>
       {chapters.map((c, i) => (
-        <Field
-          key={i}
-          label={`Chapter ${i + 1}`}
-          placeholder={i === 0 ? 'List every card and balance' : ''}
-          value={c}
-          onChangeText={(v) => setChapters((cs) => cs.map((x, j) => (j === i ? v : x)))}
-        />
+        <View key={i} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
+          <View style={{ flex: 1 }}>
+            <Field
+              label={`Chapter ${i + 1}`}
+              placeholder={i === 0 ? 'List every card and balance' : ''}
+              value={c}
+              onChangeText={(v) => setChapters((cs) => cs.map((x, j) => (j === i ? v : x)))}
+            />
+          </View>
+          <ChapterTool label="↑" a11y={`Move chapter ${i + 1} up`} disabled={i === 0} onPress={() => move(i, -1)} />
+          <ChapterTool label="↓" a11y={`Move chapter ${i + 1} down`} disabled={i === chapters.length - 1} onPress={() => move(i, 1)} />
+          <ChapterTool
+            label="✕"
+            a11y={`Remove chapter ${i + 1}`}
+            disabled={chapters.length <= 1}
+            onPress={() => setChapters((cs) => cs.filter((_, j) => j !== i))}
+          />
+        </View>
       ))}
       <View style={styles.row}>
         <Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, ''])} />
