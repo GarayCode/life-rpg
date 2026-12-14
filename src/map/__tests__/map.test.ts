@@ -133,26 +133,16 @@ describe('place names', () => {
     expect(venueFromText('700 Old Hickory Blvd #204, Brentwood, TN 37027')).toBeUndefined();
     expect(shortAddress('700 Old Hickory Blvd #204, Brentwood, TN 37027')).toBe('700 Old Hickory Blvd');
   });
-  it('looks up the business at a street address, falls back to the address, and caches', async () => {
-    const store: Record<string, string> = {};
-    let t = 0;
-    const names: Record<string, string> = { '36.03': 'Brentwood Dental' };
-    const fetch = vi.fn(async (url: string) => {
-      const lat = new URL(url).searchParams.get('lat') as string;
-      return { ok: true, json: async () => ({ name: names[lat] ?? '' }) } as Response;
-    });
-    const deps = {
+  it('labels places from the text alone, with no network call', async () => {
+    const fetch = vi.fn();
+    const g = createGeocoder({
       fetch: fetch as unknown as typeof globalThis.fetch,
-      storage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v) },
-      now: () => t,
-      sleep: async (ms: number) => void (t += ms),
-    };
-    const g = createGeocoder(deps);
-    expect(await g.placeName('700 Old Hickory Blvd #204, Brentwood, TN', { lat: 36.03, lng: -86.78 })).toBe('Brentwood Dental');
-    expect(await g.placeName('12 Elm St, Austin, TX', { lat: 30.2, lng: -97.7 })).toBe('12 Elm St');
+      storage: null,
+      now: () => 0,
+      sleep: async () => {},
+    });
+    expect(await g.placeName('700 Old Hickory Blvd #204, Brentwood, TN', { lat: 36.03, lng: -86.78 })).toBe('700 Old Hickory Blvd');
     expect(await g.placeName("Joe's Steakhouse, 60 E Grand Ave, Chicago", { lat: 41.89, lng: -87.62 })).toBe("Joe's Steakhouse");
-    expect(fetch).toHaveBeenCalledTimes(2);
-    expect(await createGeocoder(deps).placeName('700 Old Hickory Blvd #204, Brentwood, TN', { lat: 36.03, lng: -86.78 })).toBe('Brentwood Dental');
-    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

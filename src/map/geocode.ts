@@ -11,9 +11,7 @@ const MISS_TTL_MS = 86_400_000;
 const MIN_GAP_MS = 1100;
 
 type Cache = Record<string, LatLng | { miss: number }>;
-const NAME_CACHE_KEY = 'life-rpg/place-names/v1';
 /** `name: null` means the spot has no name; retried after a day like a geocode miss. */
-type NameCache = Record<string, { name: string | null; at: number }>;
 
 export type GeocoderDeps = {
   fetch: typeof fetch;
@@ -84,12 +82,8 @@ export function shortAddress(q: string): string {
 
 export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
   let cache: Cache = {};
-  let names: NameCache = {};
   try {
     cache = JSON.parse(deps.storage?.getItem(CACHE_KEY) ?? '{}') ?? {};
-  } catch {}
-  try {
-    names = JSON.parse(deps.storage?.getItem(NAME_CACHE_KEY) ?? '{}') ?? {};
   } catch {}
   let last = 0;
   let queue: Promise<unknown> = Promise.resolve();
@@ -97,12 +91,6 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
   const persist = () => {
     try {
       deps.storage?.setItem(CACHE_KEY, JSON.stringify(cache));
-    } catch {}
-  };
-
-  const persistNames = () => {
-    try {
-      deps.storage?.setItem(NAME_CACHE_KEY, JSON.stringify(names));
     } catch {}
   };
 
@@ -149,44 +137,9 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
     return job;
   }
 
-  /** Name of the building or business at a point (OpenStreetMap reverse lookup), or null when it has none. */
-  async function reverseName(at: LatLng): Promise<string | null> {
-    await throttle();
-    const params = new URLSearchParams({ lat: String(at.lat), lon: String(at.lng), format: 'jsonv2', zoom: '18' });
-    const res = await deps.fetch(`https://nominatim.openstreetmap.org/reverse?${params}`, { headers: { Accept: 'application/json' } });
-    if (!res.ok) throw new Error(`Geocoder error ${res.status}`);
-    const hit = (await res.json()) as { name?: string | null };
-    const name = hit.name?.trim();
-    return name ? name : null;
-  }
-
-  /**
-   * Short label for a place: the venue named in the text, else the name of the business at that spot,
-   * else the street address. Lookups share the 1 request a second limit and are cached.
-   */
-  function placeName(query: string, at: LatLng): Promise<string> {
-    const fromText = venueFromText(query);
-    if (fromText) return Promise.resolve(fromText);
-    const fallback = shortAddress(query);
-    const key = normalise(query);
-    const cached = () => {
-      const c = names[key];
-      if (!c) return undefined;
-      if (c.name !== null) return c.name;
-      return deps.now() - c.at < MISS_TTL_MS ? fallback : undefined;
-    };
-    const now = cached();
-    if (now !== undefined) return Promise.resolve(now);
-    const job = queue.then(async () => {
-      const again = cached();
-      if (again !== undefined) return again;
-      const name = await reverseName(at).catch(() => null);
-      names[key] = { name, at: deps.now() };
-      persistNames();
-      return name ?? fallback;
-    });
-    queue = job.catch(() => undefined);
-    return job;
+  /** Short label for a place: the venue named in the text, else the street address. No network call. */
+  function placeName(query: string, _at?: LatLng): Promise<string> {
+    return Promise.resolve(venueFromText(query) ?? shortAddress(query));
   }
 
   return { geocode, placeName };
