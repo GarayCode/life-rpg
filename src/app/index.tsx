@@ -76,7 +76,7 @@ export default function HudScreen() {
               onPress={() => setOpen(expanded ? null : key)}
               accessibilityRole="button"
               accessibilityLabel={`${STAT_LABELS[key]}: ${xp} of ${goal} XP today`}>
-              <Card gap={8}>
+              <Card gap={8} noAccent>
                 <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
                   <StatIcon stat={key} />
                   <View style={{ flex: 1 }}>
