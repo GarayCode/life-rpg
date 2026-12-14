@@ -66,6 +66,7 @@ function markerEl(item: PlacedItem): HTMLElement {
   el.append(item.kind ? placeIcon(item.kind, color) : dotEl(color));
   if (item.startsAt || item.stopNo) {
     const tag = document.createElement('div');
+    tag.className = 'pin-tag';
     if (item.stopNo) {
       const no = document.createElement('span');
       no.textContent = String(item.stopNo);
@@ -134,6 +135,7 @@ function homeEl(): HTMLElement {
   Object.assign(el.style, { position: 'relative', width: `${ICON_SIZE}px`, height: `${ICON_SIZE}px` });
   const icon = placeIcon('home', HUD.text);
   const tag = document.createElement('div');
+  tag.className = 'pin-tag';
   tag.textContent = 'HOME';
   Object.assign(tag.style, {
     position: 'absolute',
@@ -175,6 +177,17 @@ function meEl(heading?: number): HTMLElement {
   return box;
 }
 
+/**
+ * Tags flip to the left of pins near the right edge, are capped in width on small screens,
+ * and the pin under the pointer comes to the front, so crowded tags can still be read.
+ */
+const PIN_CSS = `
+.pin-tag{max-width:min(46vw,220px);overflow:hidden;text-overflow:ellipsis}
+[data-side=left]>.pin-tag{left:auto!important;right:calc(100% + 6px)}
+[data-side]{z-index:1}
+[data-side]:hover,[data-side]:focus-within{z-index:3}
+`;
+
 /** An HTML element pinned to a map point, so markers and popups keep the HUD look on Google Maps. */
 type Pin = google.maps.OverlayView & { el: HTMLElement; at: google.maps.LatLngLiteral };
 
@@ -193,6 +206,12 @@ function makePin(g: typeof google.maps, el: HTMLElement, at: google.maps.LatLngL
       this.el.style.left = `${p.x}px`;
       this.el.style.top = `${p.y}px`;
       this.el.style.transform = layer === 'floatPane' ? 'translate(-50%, calc(-100% - 16px))' : 'translate(-50%, -50%)';
+      if (layer === 'overlayMouseTarget') {
+        // Pins in the right part of the map put their tag on the left, so it isn't cut off at the edge.
+        const c = this.getProjection()?.fromLatLngToContainerPixel(this.at);
+        const width = (this.getMap() as google.maps.Map | null)?.getDiv().clientWidth ?? 0;
+        if (c && width) this.el.dataset.side = c.x > width * 0.55 ? 'left' : 'right';
+      }
     }
     onRemove() {
       this.el.remove();
@@ -264,6 +283,8 @@ export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
           gestureHandling: 'greedy',
         });
         m.addListener('click', closePopup);
+        // Panning doesn't redraw overlays; redraw pins when it settles so tags flip to the open side.
+        m.addListener('idle', () => [...markers.current.values(), ...extras.current].forEach((p) => p.draw()));
         // Route drawn under the pins: a soft glow plus a bright core line.
         route.current = [
           new g.Polyline({ map: m, strokeColor: HUD.pink, strokeOpacity: 0.25, strokeWeight: 12, clickable: false }),
@@ -343,6 +364,7 @@ export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
 
   return (
     <div style={{ position: 'relative', height: '62vh', minHeight: 360, borderRadius: 12, overflow: 'hidden', border: `1px solid ${HUD.panelEdge}`, background: CITY.land }}>
+      <style>{PIN_CSS}</style>
       <div ref={box} style={{ position: 'absolute', inset: 0 }} />
       {error ? (
         <div style={{ position: 'absolute', inset: 0, display: 'grid', placeItems: 'center', padding: 24, textAlign: 'center', color: HUD.muted, font: '14px system-ui' }}>
