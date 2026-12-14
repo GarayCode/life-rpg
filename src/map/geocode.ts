@@ -60,6 +60,30 @@ export function candidates(q: string): string[] {
   return [...new Set(out.filter((c) => c.length >= 3))];
 }
 
+/**
+ * The venue named in the location text itself, if any: "Joe's Steakhouse, 60 E Grand Ave, …" → "Joe's Steakhouse",
+ * "Wrigley Field, Chicago" → "Wrigley Field". Undefined when the text leads with a street address.
+ */
+export function venueFromText(q: string): string | undefined {
+  const parts = q.split(',').map((p) => dropUnit(p.trim())).filter(Boolean);
+  if (!parts.length) return undefined;
+  const street = parts.findIndex((p) => /^\d+[a-z]?\s+\S/i.test(p));
+  if (street === 0) return undefined;
+  return street > 0 ? parts.slice(0, street).join(', ') : parts[0];
+}
+
+/** "700 Old Hickory Blvd #204, Brentwood, TN 37027" → "700 Old Hickory Blvd". */
+export function shortAddress(q: string): string {
+  const parts = q.split(',').map((p) => p.trim()).filter(Boolean);
+  const street = parts.find((p) => /^\d+[a-z]?\s+\S/i.test(p));
+  return dropUnit(street ?? parts[0] ?? q.trim()) || q.trim();
+}
+
+/** Short marker label for a place: the venue named in the text, else the street address. No lookup. */
+export function placeName(q: string): string {
+  return venueFromText(q) ?? shortAddress(q);
+}
+
 export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
   let cache: Cache = {};
   try {

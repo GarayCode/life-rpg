@@ -7,7 +7,7 @@ import { Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
 import { formatTime } from '@/integrations/google-calendar';
 import { CityMap } from '@/map/city-map';
 import type { PlacedItem } from '@/map/city-map.types';
-import { createGeocoder, type LatLng } from '@/map/geocode';
+import { createGeocoder, placeName, type LatLng } from '@/map/geocode';
 import { mapItems } from '@/map/items';
 import { googleMapsRoute } from '@/map/osrm';
 import { useRoute } from '@/map/use-route';
@@ -40,7 +40,8 @@ export default function MapScreen() {
   }, [items, coords]);
 
   const placed: PlacedItem[] = useMemo(
-    () => items.flatMap((i) => (coords[i.location] ? [{ ...i, at: coords[i.location] as LatLng }] : [])),
+    () =>
+      items.flatMap((i) => (coords[i.location] ? [{ ...i, at: coords[i.location] as LatLng, place: placeName(i.location) }] : [])),
     [items, coords],
   );
   const [home, setHome] = useState<LatLng | null>(null);

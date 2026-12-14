@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { INITIAL_STATE, reducer } from '@/data/state';
 import { HUSTLES } from '@/game/missions';
 
-import { candidates, createGeocoder, isPlace } from '../geocode';
+import { candidates, createGeocoder, isPlace, placeName, shortAddress, venueFromText } from '../geocode';
 import { directionsUrl, mapItems } from '../items';
 import { CITY, nightCity } from '../style';
 
@@ -123,5 +123,18 @@ describe('candidates', () => {
     await deps.sleep(86_400_001);
     await g.geocode('Somewhere odd');
     expect(deps.calls.mock.calls.length).toBeGreaterThan(n);
+  });
+});
+
+describe('place names', () => {
+  it('reads the venue from the location text', () => {
+    expect(venueFromText("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toBe("Joe's Steakhouse");
+    expect(venueFromText('Wrigley Field, Chicago')).toBe('Wrigley Field');
+    expect(venueFromText('700 Old Hickory Blvd #204, Brentwood, TN 37027')).toBeUndefined();
+    expect(shortAddress('700 Old Hickory Blvd #204, Brentwood, TN 37027')).toBe('700 Old Hickory Blvd');
+  });
+  it('labels a place by its venue, else its street address, with no lookup', () => {
+    expect(placeName('700 Old Hickory Blvd #204, Brentwood, TN')).toBe('700 Old Hickory Blvd');
+    expect(placeName("Joe's Steakhouse, 60 E Grand Ave, Chicago")).toBe("Joe's Steakhouse");
   });
 });
