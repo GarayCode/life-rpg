@@ -81,8 +81,8 @@ describe('NIGHT_CITY', () => {
 describe('candidates', () => {
   it('peels a venue name, country and postcode off a calendar location', () => {
     expect(candidates("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toEqual([
-      "Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA",
       '60 E Grand Ave, Chicago, IL 60611, USA',
+      "Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA",
       '60 E Grand Ave, Chicago, IL',
       "Joe's Steakhouse, Chicago, IL",
     ]);
@@ -98,11 +98,17 @@ describe('candidates', () => {
   it('tries venue + city when there is no street number', () => {
     expect(candidates('Girl & the Goat, Chicago, IL, USA')).toEqual(['Girl & the Goat, Chicago, IL, USA', 'Girl & the Goat, Chicago, IL']);
   });
-  it('falls back through candidates until one hits', async () => {
-    const deps = fakeDeps({ '60 E Grand Ave, Chicago, IL 60611, USA': { lat: 41.89, lng: -87.62 } });
+  it('tries the street address before the business name, then falls back', async () => {
+    const deps = fakeDeps({
+      '10 S Dearborn St, Chicago, IL': { lat: 41.881, lng: -87.629 },
+      'Chase Bank, 10 S Dearborn St, Chicago, IL': { lat: 41.893, lng: -87.629 },
+    });
     const g = createGeocoder(deps);
-    expect(await g.geocode("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toEqual({ lat: 41.89, lng: -87.62 });
-    expect(deps.calls).toHaveBeenCalledTimes(2);
+    expect(await g.geocode('Chase Bank, 10 S Dearborn St, Chicago, IL')).toEqual({ lat: 41.881, lng: -87.629 });
+    expect(deps.calls).toHaveBeenCalledTimes(1);
+    const miss = fakeDeps({ "Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA": { lat: 41.89, lng: -87.62 } });
+    expect(await createGeocoder(miss).geocode("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toEqual({ lat: 41.89, lng: -87.62 });
+    expect(miss.calls).toHaveBeenCalledTimes(2);
   });
   it('refreshes saved coordinates after 30 days', async () => {
     const deps = fakeDeps({ 'Wrigley Field, Chicago': { lat: 41.948, lng: -87.655 } });

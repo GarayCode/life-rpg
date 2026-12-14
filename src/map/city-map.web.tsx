@@ -190,7 +190,7 @@ const PIN_CSS = `
 .pin-tag{box-sizing:border-box;overflow:hidden;text-overflow:ellipsis}
 .pin-tag>span:not(.pin-no){display:inline!important;max-width:none!important}
 [data-side=left]>.pin-tag{left:auto!important;right:calc(100% + 6px)}
-.pin-collapsed>.pin-tag>:not(.pin-no){display:none}
+.pin-collapsed>.pin-tag>:not(.pin-no){display:none!important}
 .pin-collapsed>.pin-tag{font-size:0!important;padding:2px 3px!important}
 .pin-collapsed>.pin-tag>.pin-no{font-size:15px;margin:0!important}
 .pin-collapsed>.pin-tag:not(:has(.pin-no)),.pin-hidden>.pin-tag{display:none}

@@ -60,7 +60,7 @@ export function isPlace(q: string): boolean {
 
 /**
  * Calendar locations often lead with a venue name ("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA"),
- * which a geocoder may not match as a whole. Try the full text, then the street address part,
+ * which can match the wrong branch. Try the street address part first, then the full text,
  * then without the country and postcode, then the venue name with the city.
  */
 const UNIT = /\s*(#\s*[\w-]+|\b(suite|ste|unit|apt|apartment|floor|fl|room|rm|bldg|building)\b\.?\s*#?\s*[\w-]+)\s*$/i;
@@ -71,9 +71,9 @@ const dropUnit = (p: string) => p.replace(UNIT, '').trim();
 export function candidates(q: string): string[] {
   const raw = q.split(',').map((p) => p.trim()).filter(Boolean);
   const parts = raw.map(dropUnit).filter(Boolean);
-  const out = [q.trim(), parts.join(', ')];
   const street = parts.findIndex((p) => /^\d+[a-z]?\s+\S/i.test(p));
-  if (street > 0) out.push(parts.slice(street).join(', '));
+  // A street address is more exact than a business name (which can match another branch), so try it first.
+  const out = street > 0 ? [parts.slice(street).join(', '), q.trim(), parts.join(', ')] : [q.trim(), parts.join(', ')];
   const base = street > 0 ? parts.slice(street) : parts;
   const trimmed = base
     .filter((p) => !/^(usa|united states( of america)?|us|canada)$/i.test(p))
