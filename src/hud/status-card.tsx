@@ -8,7 +8,7 @@ import { useWeather } from '@/weather/use-weather';
 import { describe, weatherTip } from '@/weather/weather';
 
 import { HEADER_FONT, HUD } from './palette';
-import { Button, styles, T } from './ui';
+import { Button, T } from './ui';
 
 const PINK_GRADIENT = `linear-gradient(160deg, ${HUD.pink} 0%, #B3125F 100%)`;
 /** Hot pink gradient: CSS on web, the experimental gradient style on native, solid pink where neither works. */
@@ -46,8 +46,7 @@ export function StatusCard() {
   ].filter(Boolean);
 
   return (
-    <View style={{ gap: 12 }}>
-      <Text style={styles.panelTitle}>STATUS</Text>
+    <View accessibilityLabel="Status">
       <View
         style={{
           backgroundColor: HUD.bg,
