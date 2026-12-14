@@ -127,3 +127,17 @@ describe('daily stats', () => {
     expect(today.storyBonus).toBe(80);
   });
 });
+
+describe('editStory reorder', () => {
+  it('saves the new chapter order and keeps finished chapters done', () => {
+    let s = reducer(INITIAL_STATE, { type: 'addStory', date: D, title: 'Pay off cards', stat: 'money', chapters: ['List', 'Budget', 'Pay'] });
+    const story = s.stories[0];
+    s = reducer(s, { type: 'completeChapter', date: D, storyId: story.id, chapterId: story.chapters[0].id });
+    const [a, b, c] = s.stories[0].chapters;
+    s = reducer(s, { type: 'editStory', storyId: story.id, title: 'Pay off cards', stat: 'money', chapters: [c, a, b].map(({ id, title }) => ({ id, title })) });
+    const after = s.stories[0].chapters;
+    expect(after.map((x) => x.title)).toEqual(['Pay', 'List', 'Budget']);
+    expect(after[1].doneOn).toBe(D);
+    expect(after[0].doneOn).toBeUndefined();
+  });
+});

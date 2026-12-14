@@ -328,13 +328,22 @@ function EditHustleModal({ m, optional, onClose }: { m: MissionTemplate; optiona
   );
 }
 
-/** Edit a story: goal, stat and chapters. Finished chapters can be renamed but not removed. */
+/** Returns a copy with item i moved one place up (-1) or down (+1); unchanged at the ends. */
+function moveItem<T>(list: T[], i: number, d: -1 | 1): T[] {
+  const j = i + d;
+  if (j < 0 || j >= list.length) return list;
+  const next = [...list];
+  [next[i], next[j]] = [next[j], next[i]];
+  return next;
+}
+
+/** Edit a story: goal, stat and chapters. Chapters can be reordered; finished ones keep their done state and can't be removed. */
 function EditStoryModal({ story, onClose }: { story: Story; onClose: () => void }) {
   const { dispatch } = useGame();
   const [title, setTitle] = useState(story.title);
   const [stat, setStat] = useState<StatKey>(story.stat);
-  const [chapters, setChapters] = useState<{ id?: string; title: string; done?: boolean }[]>(
-    story.chapters.map((c) => ({ id: c.id, title: c.title, done: !!c.doneOn })),
+  const [chapters, setChapters] = useState<{ key: string; id?: string; title: string; done?: boolean }[]>(
+    story.chapters.map((c) => ({ key: c.id, id: c.id, title: c.title, done: !!c.doneOn })),
   );
   const openLeft = chapters.some((c) => !c.done && c.title.trim());
   const valid = title.trim().length > 0 && openLeft;
@@ -347,7 +356,7 @@ function EditStoryModal({ story, onClose }: { story: Story; onClose: () => void 
       <Field label="Goal" value={title} onChangeText={setTitle} />
       <StatPicker value={stat} onChange={setStat} />
       {chapters.map((c, i) => (
-        <View key={c.id ?? `new-${i}`} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+        <View key={c.key} style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 2 }}>
           <View style={{ flex: 1 }}>
             <Field
               label={`Chapter ${i + 1}${c.done ? ' · done' : ''}`}
@@ -355,21 +364,17 @@ function EditStoryModal({ story, onClose }: { story: Story; onClose: () => void 
               onChangeText={(v) => setChapters((cs) => cs.map((x, j) => (j === i ? { ...x, title: v } : x)))}
             />
           </View>
-          {!c.done ? (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Delete chapter ${i + 1}`}
-              onPress={() => setChapters((cs) => cs.filter((_, j) => j !== i))}
-              hitSlop={8}
-              style={{ minHeight: TAP_TARGET, justifyContent: 'center', paddingHorizontal: 4 }}>
-              <T muted variant="label">
-                ✕
-              </T>
-            </Pressable>
-          ) : null}
+          <ChapterTool label="↑" a11y={`Move chapter ${i + 1} up`} disabled={i === 0} onPress={() => setChapters((cs) => moveItem(cs, i, -1))} />
+          <ChapterTool label="↓" a11y={`Move chapter ${i + 1} down`} disabled={i === chapters.length - 1} onPress={() => setChapters((cs) => moveItem(cs, i, 1))} />
+          {/* Finished chapters can move but not be deleted; the spacer keeps the column lined up. */}
+          {c.done ? (
+            <View style={{ minWidth: 28 }} />
+          ) : (
+            <ChapterTool label="✕" a11y={`Delete chapter ${i + 1}`} onPress={() => setChapters((cs) => cs.filter((_, j) => j !== i))} />
+          )}
         </View>
       ))}
-      <Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, { title: '' }])} />
+      <Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, { key: `new-${Date.now().toString(36)}`, title: '' }])} />
       {!openLeft ? (
         <T muted variant="caption">
           Keep at least one unfinished chapter.
@@ -421,14 +426,6 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
       setNote(res.message);
     }
   };
-  const move = (i: number, d: number) =>
-    setChapters((cs) => {
-      const j = i + d;
-      if (j < 0 || j >= cs.length) return cs;
-      const next = [...cs];
-      [next[i], next[j]] = [next[j], next[i]];
-      return next;
-    });
   return (
     <View style={{ gap: 10 }}>
       <Field label="Goal" placeholder="Get out of credit card debt" value={title} onChangeText={setTitle} />
@@ -467,8 +464,8 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
               onChangeText={(v) => setChapters((cs) => cs.map((x, j) => (j === i ? v : x)))}
             />
           </View>
-          <ChapterTool label="↑" a11y={`Move chapter ${i + 1} up`} disabled={i === 0} onPress={() => move(i, -1)} />
-          <ChapterTool label="↓" a11y={`Move chapter ${i + 1} down`} disabled={i === chapters.length - 1} onPress={() => move(i, 1)} />
+          <ChapterTool label="↑" a11y={`Move chapter ${i + 1} up`} disabled={i === 0} onPress={() => setChapters((cs) => moveItem(cs, i, -1))} />
+          <ChapterTool label="↓" a11y={`Move chapter ${i + 1} down`} disabled={i === chapters.length - 1} onPress={() => setChapters((cs) => moveItem(cs, i, 1))} />
           <ChapterTool
             label="✕"
             a11y={`Remove chapter ${i + 1}`}
