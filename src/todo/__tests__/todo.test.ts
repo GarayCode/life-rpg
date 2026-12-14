@@ -125,3 +125,16 @@ describe('quick add checklist', () => {
     expect(parseQuickAdd('pay rent tonight p1: check balance, transfer', MON)).toMatchObject({ title: 'Pay rent', priority: 'high', subtasks: ['check balance', 'transfer'] });
   });
 });
+
+describe('start', () => {
+  it('accepts if needed and marks started once', () => {
+    const m = { id: 'custom:x', stat: 'health' as const, tier: 'hustle' as const, title: 'X', xp: 40 };
+    let s = reducer(INITIAL_STATE, { type: 'startMission', date: MON, mission: m });
+    expect(s.missions[0]).toMatchObject({ status: 'active', started: true, acceptedOn: MON });
+    s = todo(INITIAL_STATE, MON, 'Y');
+    expect(s.missions[0].started).toBeUndefined();
+    s = reducer(s, { type: 'startMission', date: MON, mission: s.missions[0] });
+    expect(s.missions).toHaveLength(1);
+    expect(s.missions[0].started).toBe(true);
+  });
+});

@@ -28,6 +28,8 @@ export type MissionExtras = {
   /** Minutes before `dueTime` to send a reminder. Unset or negative means no reminder. */
   remindBefore?: number;
   subtasks?: Subtask[];
+  /** Pressed Start: the mission is under way and Done is offered. */
+  started?: boolean;
   /** One of today's Top 3 focus picks. */
   focus?: boolean;
   /** How many times an unfinished to-do rolled over to the next day. */

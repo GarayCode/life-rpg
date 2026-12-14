@@ -82,6 +82,7 @@ export type Action =
   | { type: 'completeMission'; date: string; id: string }
   | { type: 'addTodo'; date: string; on: string; mission: MissionTemplate & MissionExtras }
   | { type: 'updateMission'; date: string; id: string; patch: Pick<MissionExtras, 'priority' | 'dueTime' | 'remindBefore'> }
+  | { type: 'startMission'; date: string; mission: MissionTemplate; optional?: boolean }
   | { type: 'toggleFocus'; date: string; id: string }
   | { type: 'addSubtask'; date: string; id: string; title: string }
   | { type: 'toggleSubtask'; date: string; id: string; subtaskId: string }
@@ -235,6 +236,11 @@ export function reducer(state: GameState, action: Action): GameState {
         (Object.keys(action.patch) as (keyof typeof action.patch)[]).forEach((k) => action.patch[k] === undefined && delete next[k]);
         return next;
       });
+    case 'startMission': {
+      // Start accepts the mission if needed, then flips its button to Done.
+      const accepted = reducer(state, { type: 'acceptMission', date: action.date, mission: action.mission, optional: action.optional });
+      return patchMission(accepted, action.date, action.mission.id, (m) => (m.status === 'active' && !m.started ? { ...m, started: true } : m));
+    }
     case 'toggleFocus': {
       const focused = state.missions.filter((m) => m.acceptedOn === action.date && m.focus && m.status === 'active').length;
       return patchMission(state, action.date, action.id, (m) => {
