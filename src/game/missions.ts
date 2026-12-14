@@ -16,13 +16,62 @@ export type MissionTemplate = {
   location?: string;
 };
 
-export type Mission = MissionTemplate & {
-  acceptedOn: string;
-  dueOn: string;
-  /** Optional side jobs never count against Reliability: unfinished ones lapse instead of failing. */
-  optional?: boolean;
-  status: 'active' | 'completed' | 'failed' | 'lapsed';
+export type Priority = 'high' | 'med' | 'low';
+
+export type Subtask = { id: string; title: string; done?: boolean };
+
+/** To-do extras a mission can carry. All optional, so older saves load unchanged. */
+export type MissionExtras = {
+  priority?: Priority;
+  /** Due time on the mission's day, as HH:MM (24h, local). */
+  dueTime?: string;
+  /** Minutes before `dueTime` to send a reminder. Unset or negative means no reminder. */
+  remindBefore?: number;
+  subtasks?: Subtask[];
+  /** One of today's Top 3 focus picks. */
+  focus?: boolean;
+  /** How many times an unfinished to-do rolled over to the next day. */
+  carried?: number;
+  /** Set when the mission was spawned by a routine (recurring mission). */
+  recurId?: string;
 };
+
+export type Mission = MissionTemplate &
+  MissionExtras & {
+    acceptedOn: string;
+    dueOn: string;
+    /** Optional side jobs never count against Reliability: unfinished ones lapse instead of failing. */
+    optional?: boolean;
+    status: 'active' | 'completed' | 'failed' | 'lapsed';
+  };
+
+export type Recurrence =
+  | { kind: 'daily' }
+  | { kind: 'weekdays' }
+  /** Days of week, 0 = Sunday. */
+  | { kind: 'weekly'; days: number[] }
+  | { kind: 'interval'; every: number };
+
+/** A recurring mission: it puts a fresh copy on the board every day it is scheduled. */
+export type Routine = {
+  id: string;
+  title: string;
+  stat: StatKey;
+  xp: number;
+  rule: Recurrence;
+  /** First day it runs; interval rules count from here. */
+  startsOn: string;
+  priority?: Priority;
+  dueTime?: string;
+  remindBefore?: number;
+  location?: string;
+  subtasks?: string[];
+};
+
+export const MAX_FOCUS = 3;
+/** Routine streak bonus: +5 XP per day already on the streak, capped. */
+export const STREAK_BONUS_PER_DAY = 5;
+export const STREAK_BONUS_CAP = 50;
 
 /** A long-term goal the player writes, split into chapters. */
 export type Story = {
