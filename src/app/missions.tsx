@@ -557,7 +557,7 @@ function MyStory() {
       {adding ? (
         <NewStoryForm onDone={() => setAdding(false)} />
       ) : (
-        <Button label="+ Add Mission" color={HUD.pink} filled width="50%" onPress={() => setAdding(true)} />
+        <Button label="+ Add Story" color={HUD.pink} filled width="50%" onPress={() => setAdding(true)} />
       )}
     </Panel>
   );
