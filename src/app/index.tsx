@@ -74,8 +74,8 @@ export default function HudScreen() {
               style={{ gap: 6, paddingVertical: 4 }}>
               <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
                 <T bold>{STAT_LABELS[key]}</T>
-                <T bold color={done ? HUD.success : color}>
-                  {xp} / {goal} XP{done ? ' ✓' : ''}
+                <T bold>
+                  {xp} / {goal} XP{done ? <Text style={{ color: HUD.success }}> ✓</Text> : null}
                 </T>
               </View>
               <Bar value={xp / goal} color={color} />
@@ -104,7 +104,7 @@ export default function HudScreen() {
             <T bold color={HUD.xp}>+{daily.storyBonus} XP</T>
           </View>
         ) : null}
-        <T muted variant="caption">Goal is {DAILY_GOAL_XP} XP per stat. Resets at midnight. Tap a stat to see today's missions.</T>
+        <T muted variant="caption">{`Goal is ${DAILY_GOAL_XP} XP per stat. Resets at midnight. Tap a stat to see today's missions.`}</T>
       </Panel>
     </Screen>
   );
