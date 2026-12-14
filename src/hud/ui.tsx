@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type DimensionValue, type TextInputProps } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type DimensionValue, type StyleProp, type TextInputProps, type ViewStyle } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { TopNav } from '@/components/top-nav';
@@ -23,21 +23,18 @@ export function Screen({ children, gap }: { children: ReactNode; /** Space betwe
 
 export function Panel({
   title,
-  big,
   leading,
   subtitle,
   children,
 }: {
   title?: string;
-  /** Larger header (Missions sections). */
-  big?: boolean;
   /** Shown left of the title on the same line, e.g. an avatar. */
   leading?: ReactNode;
   /** Shown right under the title, beside `leading` (e.g. the date). */
   subtitle?: ReactNode;
   children: ReactNode;
 }) {
-  const heading = title ? <Text style={[styles.panelTitle, big ? { fontSize: 27, lineHeight: 34 } : null]}>{title.toUpperCase()}</Text> : null;
+  const heading = title ? <Text style={styles.panelTitle}>{title.toUpperCase()}</Text> : null;
   return (
     <View style={styles.panel}>
       {leading ? (
@@ -48,11 +45,86 @@ export function Panel({
             {subtitle}
           </View>
         </View>
+      ) : subtitle ? (
+        <View>
+          {heading}
+          {subtitle}
+        </View>
       ) : (
         heading
       )}
       {children}
     </View>
+  );
+}
+
+/** Space between sections (panels) on every tab. */
+export const SECTION_GAP = 24;
+
+/** Extra space between a section's intro text and its first entry card (on top of the panel gap). */
+export const SECTION_INTRO_GAP = 22;
+
+/** Entry card: dark box, thin pink top edge, lifted with a soft shadow. */
+export const ENTRY_CARD = {
+  backgroundColor: HUD.bg,
+  borderColor: HUD.panelEdge,
+  borderWidth: 1,
+  borderTopColor: HUD.pink,
+  borderTopWidth: 3,
+  borderRadius: 4,
+  padding: 12,
+  shadowColor: '#000',
+  shadowOpacity: 0.55,
+  shadowRadius: 10,
+  shadowOffset: { width: 0, height: 4 },
+  elevation: 6,
+} as const;
+
+/** Entry titles: caps in the header font. */
+export const ITEM_TITLE = { color: HUD.text, fontFamily: HEADER_FONT, ...TYPE.itemTitle, letterSpacing: 0.5 } as const;
+
+/** A floating entry card. */
+export function Card({ children, gap = 6, style }: { children: ReactNode; gap?: number; style?: StyleProp<ViewStyle> }) {
+  return <View style={[ENTRY_CARD, { gap }, style]}>{children}</View>;
+}
+
+/** Entry title in caps, header font. */
+export function CardTitle({ children, color }: { children: string; color?: string }) {
+  return (
+    <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={[ITEM_TITLE, color ? { color } : null]}>
+      {children.toUpperCase()}
+    </Text>
+  );
+}
+
+/** A section's intro line, with the standard space before its first card. */
+export function SectionIntro({ children }: { children: ReactNode }) {
+  return (
+    <View style={{ marginBottom: SECTION_INTRO_GAP }}>
+      <T muted variant="label">
+        {children}
+      </T>
+    </View>
+  );
+}
+
+/** Line under a section header, e.g. today's date: yellow caps. */
+export function SectionSubtitle({ children }: { children: string }) {
+  return (
+    <Text maxFontSizeMultiplier={MAX_FONT_SCALE} style={{ color: HUD.header, ...TYPE.label, fontWeight: '700', letterSpacing: 0.3 }}>
+      {children.toUpperCase()}
+    </Text>
+  );
+}
+
+/** Small dimmed text button under an entry (Edit, Remove). */
+export function TextAction({ label, a11y, onPress }: { label: string; a11y?: string; onPress: () => void }) {
+  return (
+    <Pressable accessibilityRole="button" accessibilityLabel={a11y ?? label} onPress={onPress} hitSlop={8} style={{ alignSelf: 'flex-start', paddingTop: 2 }}>
+      <T muted variant="caption">
+        {label}
+      </T>
+    </Pressable>
   );
 }
 

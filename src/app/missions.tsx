@@ -7,11 +7,11 @@ import { withEdits, type HustleEdit } from '@/data/state';
 import { useGame } from '@/data/store';
 import { currentMotivation } from '@/game/motivation';
 import { dailyBoard, HUSTLES, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate, type Story } from '@/game/missions';
-import { HEADER_FONT, HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
+import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { ConfirmModal } from '@/hud/confirm-modal';
 import { EditModal } from '@/hud/edit-modal';
 import { StatIcon } from '@/hud/stat-icon';
-import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
+import { Bar, Button, ENTRY_CARD, Field, ITEM_TITLE, Panel, Screen, SECTION_GAP, SECTION_INTRO_GAP, SectionIntro, SectionSubtitle, T, TextAction, styles } from '@/hud/ui';
 import { TAP_TARGET, TYPE } from '@/hud/type';
 import { formatTime, timeOnDate } from '@/integrations/google-calendar';
 import { syncCalendar, updateCalendarMission, useCalendar } from '@/integrations/use-calendar';
@@ -23,30 +23,8 @@ const AVATAR = require('@/assets/images/avatar.jpg');
 /** Player avatar beside TODAY'S MISSIONS: small square with a pink frame. */
 const AVATAR_STYLE = { width: 58, height: 58, borderRadius: 4, borderWidth: 2, borderColor: HUD.pink } as const;
 
-/** Extra space between a section's intro text and its first entry card (on top of the panel gap). */
-const SECTION_INTRO_GAP = 22;
-
 /** Done buttons share one width so the column lines up. */
 const ACTION_WIDTH = 76;
-
-/** Entry card under Today's Missions and My Story: dark box, thin pink top edge, lifted with a soft shadow. */
-const ENTRY_CARD = {
-  backgroundColor: HUD.bg,
-  borderColor: HUD.panelEdge,
-  borderWidth: 1,
-  borderTopColor: HUD.pink,
-  borderTopWidth: 3,
-  borderRadius: 4,
-  padding: 12,
-  shadowColor: '#000',
-  shadowOpacity: 0.55,
-  shadowRadius: 10,
-  shadowOffset: { width: 0, height: 4 },
-  elevation: 6,
-} as const;
-
-/** Mission and story titles: caps in the header font. */
-const ITEM_TITLE = { color: HUD.text, fontFamily: HEADER_FONT, fontSize: 21, lineHeight: 27, letterSpacing: 0.5 } as const;
 
 function MissionRow({
   m,
@@ -174,17 +152,6 @@ function CalendarHustles() {
         <MissionRow key={m.id} m={m} removable calendar card />
       ))}
     </View>
-  );
-}
-
-/** Small dimmed text button under a row (Edit, Remove). */
-function TextAction({ label, a11y, onPress }: { label: string; a11y: string; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityLabel={a11y} onPress={onPress} hitSlop={8} style={{ alignSelf: 'flex-start', paddingTop: 2 }}>
-      <T muted variant="caption">
-        {label}
-      </T>
-    </Pressable>
   );
 }
 
@@ -506,12 +473,10 @@ function MyStory() {
   const active = state.stories.filter((s) => !s.completedOn);
   const done = state.stories.filter((s) => s.completedOn);
   return (
-    <Panel title="My story" big>
-      <View style={{ marginBottom: SECTION_INTRO_GAP }}>
-        <T muted variant="label">
-          Your own long-term goals, split into chapters. {STORY_CHAPTER_XP} XP per chapter, {STORY_COMPLETE_BONUS_XP} XP bonus for finishing.
-        </T>
-      </View>
+    <Panel title="My story">
+      <SectionIntro>
+        Your own long-term goals, split into chapters. {STORY_CHAPTER_XP} XP per chapter, {STORY_COMPLETE_BONUS_XP} XP bonus for finishing.
+      </SectionIntro>
       {active.map((s) => {
         const finished = s.chapters.filter((c) => c.doneOn).length;
         const next = s.chapters.find((c) => !c.doneOn);
@@ -625,12 +590,11 @@ export default function MissionsScreen() {
   });
 
   return (
-    <Screen gap={24}>
+    <Screen gap={SECTION_GAP}>
       <Panel
         title="TODAY'S MISSIONS"
-        big
         leading={<Image source={AVATAR} style={AVATAR_STYLE} accessibilityLabel="Your avatar" />}
-        subtitle={<Text style={{ color: HUD.header, ...TYPE.label, fontWeight: '700', letterSpacing: 0.3 }}>{todayLabel.toUpperCase()}</Text>}>
+        subtitle={<SectionSubtitle>{todayLabel}</SectionSubtitle>}>
         <Text style={{ color: HUD.text, ...TYPE.label, fontWeight: '500' }}>
           {motivation.lead}{' '}
           <Text style={{ color: HUD.pink, fontWeight: '700' }}>{motivation.push}</Text>
@@ -649,10 +613,8 @@ export default function MissionsScreen() {
 
       <MyStory />
 
-      <Panel title="Side jobs" big>
-        <View style={{ marginBottom: SECTION_INTRO_GAP }}>
-          <T muted variant="label">Side jobs for extra XP. Increase your skills and reputation.</T>
-        </View>
+      <Panel title="Side jobs">
+        <SectionIntro>Side jobs for extra XP. Increase your skills and reputation.</SectionIntro>
         {optional.map((m) => (
           <MissionRow key={m.id} m={m} optional editable card removable={m.id.startsWith('side:')} />
         ))}

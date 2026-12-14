@@ -8,8 +8,10 @@ import type { TextStyle } from 'react-native';
 export const TYPE = {
   /** Big numbers: rank. */
   display: { fontSize: 32, lineHeight: 38 },
-  /** Panel headers (Anton). */
-  title: { fontSize: 22, lineHeight: 28 },
+  /** Section headers (Anton), same size on every tab. */
+  title: { fontSize: 27, lineHeight: 34 },
+  /** Entry card titles (Anton, caps). */
+  itemTitle: { fontSize: 21, lineHeight: 27 },
   /** Headline values: cash, net worth. */
   value: { fontSize: 24, lineHeight: 30 },
   /** Default reading text, row titles. */
