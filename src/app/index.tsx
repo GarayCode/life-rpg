@@ -7,6 +7,7 @@ import { QuickAddPanel } from '@/todo/components';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Card, CardTitle, ITEM_TITLE, Panel, Screen, SECTION_GAP, SectionIntro, T } from '@/hud/ui';
+import { WeatherCard } from '@/weather/weather-card';
 
 const STATS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
@@ -45,6 +46,8 @@ export default function HudScreen() {
           </T>
         </Card>
       </Panel>
+
+      <WeatherCard />
 
       <Panel title="Cash">
         <Pressable onPress={() => dispatch({ type: 'toggleCash' })} accessibilityRole="button" accessibilityHint="Shows or hides your balances">
