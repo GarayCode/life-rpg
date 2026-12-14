@@ -42,7 +42,7 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
       {!taken || (taken.status === 'active' && !taken.started) ? (
         <Button small width={ACTION_WIDTH} label="Start" color={HUD.action} onPress={() => dispatch({ type: 'startMission', date: today, mission: m, optional })} />
       ) : taken.status === 'active' ? (
-        <Button small width={ACTION_WIDTH} color={HUD.action} label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
+        <Button small width={ACTION_WIDTH} color={HUD.pink} filled label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
       ) : (
         <View style={{ width: ACTION_WIDTH, alignItems: 'center' }}>
           <T color={HUD.success} bold>
