@@ -81,6 +81,13 @@ export default function MapScreen() {
     return placed.map((p) => (no.has(p.id) ? { ...p, stopNo: no.get(p.id) } : p));
   }, [placed, route.plan]);
   const byId = useMemo(() => new Map(placed.map((p) => [p.id, p])), [placed]);
+  // Stops on the best route come first, in driving order; the rest follow as listed.
+  const routeIndex = useMemo(() => new Map(route.plan?.order.map((id, n) => [id, n] as const) ?? []), [route.plan]);
+  const ordered = useMemo(
+    () =>
+      [...items].sort((a, b) => (routeIndex.get(a.id) ?? Number.MAX_SAFE_INTEGER) - (routeIndex.get(b.id) ?? Number.MAX_SAFE_INTEGER)),
+    [items, routeIndex],
+  );
 
   const locateMe = () => {
     if (Platform.OS !== 'web' || !navigator.geolocation) return setMeError('Location is not available here.');
@@ -120,97 +127,65 @@ export default function MapScreen() {
         ) : null}
       </Panel>
 
-      {route.plan && route.plan.order.length ? (
-        <Panel title="Best route">
-          <SectionIntro>
-            {me
-              ? 'Starting from your current location. '
-              : home
-                ? 'Starting from home. Tap "Show My Location" to start from where you are. '
-                : 'Tap "Show My Location", or add your home on the Account tab, to plan from a starting point. '}
-            Appointments keep their times; flexible stops go where they add the least driving. Drive times use typical road speeds, not live
-            traffic.
-          </SectionIntro>
-          {route.plan.order.map((id, n) => {
-            const stop = byId.get(id);
-            const leg = route.plan?.legs[n];
-            if (!stop) return null;
-            const mins = leg ? Math.round(leg.driveSec / 60) : 0;
-            const miles = leg ? (leg.meters / 1609.34).toFixed(1) : '0';
-            return (
-              <Pressable key={id} onPress={() => setFocusId(id)} accessibilityRole="button">
-                <Card style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                  <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: HUD[stop.stat], alignItems: 'center', justifyContent: 'center' }}>
-                    <T bold variant="label" color={HUD.bg}>
-                      {n + 1}
-                    </T>
-                  </View>
-                  <View style={{ flex: 1 }}>
-                    <CardTitle>{stop.title}</CardTitle>
-                    {stop.startsAt ? (
-                      <T bold variant="label" color={HUD.header}>
-                        {formatTime(stop.startsAt)}
-                      </T>
-                    ) : null}
-                    {leg && leg.driveSec > 0 ? (
-                      <T muted variant="caption">
-                        Leave by {formatTime(new Date(leg.leaveBy).toISOString())} · {mins} min · {miles} mi
-                      </T>
-                    ) : (
-                      <T muted variant="caption">
-                        First stop
-                      </T>
-                    )}
-                    {leg && leg.lateBySec > 0 ? (
-                      <T variant="caption" color={HUD.heat}>
-                        Running late by {Math.ceil(leg.lateBySec / 60)} min
-                      </T>
-                    ) : null}
-                  </View>
-                </Card>
-              </Pressable>
-            );
-          })}
-          <Button
-            label="Start in Google Maps"
-            color={HUD.pink}
-            filled
-            width="70%"
-            onPress={() => {
-              const addrs = (route.plan?.order ?? []).map((id) => byId.get(id)?.location).filter((a): a is string => !!a);
-              if (addrs.length) Linking.openURL(googleMapsRoute(addrs, start ?? undefined));
-            }}
-          />
-        </Panel>
-      ) : null}
-      {route.loading ? <T muted variant="caption">Planning route…</T> : null}
-      {route.error ? (
-        <T variant="caption" color={HUD.heat}>
-          Couldn't plan the route ({route.error}).
-        </T>
-      ) : null}
-
       <Panel title="Today's stops">
         <SectionIntro>
           {items.length === 0
             ? 'Nothing to map yet. Calendar appointments with a location, and hustles you add with an address, show up here.'
-            : 'Tap a stop to find it on the map.'}
+            : `The best route is shown by default: stops are numbered in driving order. ${
+                me
+                  ? 'Starting from your current location.'
+                  : home
+                    ? 'Starting from home. Tap "Show My Location" to start from where you are.'
+                    : 'Tap "Show My Location", or add your home on the Account tab, to plan from a starting point.'
+              } Appointments keep their times; flexible stops go where they add the least driving. Tap a stop to find it on the map.`}
         </SectionIntro>
-        {items.map((i) => {
+        {route.loading ? <T muted variant="caption">Planning route…</T> : null}
+        {route.error ? (
+          <T variant="caption" color={HUD.heat}>
+            Couldn't plan the route ({route.error}).
+          </T>
+        ) : null}
+        {ordered.map((i) => {
           const at = coords[i.location];
+          const n = routeIndex.get(i.id);
+          const leg = n !== undefined ? route.plan?.legs[n] : undefined;
           return (
             <Card key={i.id} gap={8} style={i.done ? { opacity: 0.6 } : null}>
               <Pressable
                 onPress={() => at && setFocusId(i.id)}
                 accessibilityRole="button"
                 style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
-                <StatIcon stat={i.stat} />
+                {n !== undefined ? (
+                  <View style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: HUD[i.stat], alignItems: 'center', justifyContent: 'center' }}>
+                    <T bold color={HUD.bg}>
+                      {n + 1}
+                    </T>
+                  </View>
+                ) : (
+                  <StatIcon stat={i.stat} />
+                )}
                 <View style={{ flex: 1 }}>
                   <CardTitle>{i.title}</CardTitle>
+                  {i.startsAt ? (
+                    <T bold variant="label" color={HUD.header}>
+                      {formatTime(i.startsAt)}
+                    </T>
+                  ) : null}
                   <T muted variant="caption">
-                    {i.startsAt ? `${formatTime(i.startsAt)} · ` : ''}
                     {i.location}
                   </T>
+                  {n !== undefined ? (
+                    <T muted variant="caption">
+                      {leg && leg.driveSec > 0
+                        ? `Leave by ${formatTime(new Date(leg.leaveBy).toISOString())} · ${Math.round(leg.driveSec / 60)} min · ${(leg.meters / 1609.34).toFixed(1)} mi`
+                        : 'First stop'}
+                    </T>
+                  ) : null}
+                  {leg && leg.lateBySec > 0 ? (
+                    <T variant="caption" color={HUD.heat}>
+                      Running late by {Math.ceil(leg.lateBySec / 60)} min
+                    </T>
+                  ) : null}
                 </View>
                 <T bold variant="caption" color={at ? HUD.success : at === null ? HUD.heat : HUD.muted}>
                   {at ? 'ON MAP' : at === null ? 'NOT FOUND' : 'FINDING…'}
@@ -246,6 +221,18 @@ export default function MapScreen() {
             </Card>
           );
         })}
+        {route.plan && route.plan.order.length ? (
+          <Button
+            label="Start in Google Maps"
+            color={HUD.pink}
+            filled
+            width="70%"
+            onPress={() => {
+              const addrs = (route.plan?.order ?? []).map((id) => byId.get(id)?.location).filter((a): a is string => !!a);
+              if (addrs.length) Linking.openURL(googleMapsRoute(addrs, start ?? undefined));
+            }}
+          />
+        ) : null}
         <T muted variant="micro">Map data © OpenStreetMap contributors. Addresses: OpenStreetMap Nominatim. Routes: OSRM.</T>
       </Panel>
     </Screen>
