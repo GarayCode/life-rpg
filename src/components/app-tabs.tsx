@@ -24,12 +24,8 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon src={exploreIcon} renderingMode="template" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="log">
-        <NativeTabs.Trigger.Label>Log</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon src={exploreIcon} renderingMode="template" />
-      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="account">
-        <NativeTabs.Trigger.Label>Account</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon src={homeIcon} renderingMode="template" />
       </NativeTabs.Trigger>
     </NativeTabs>

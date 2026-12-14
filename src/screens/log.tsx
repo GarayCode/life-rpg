@@ -1,3 +1,10 @@
+/**
+ * Log screen: HIDDEN for now (not a route, no tab).
+ * To restore: move this file back to src/app/log.tsx and re-add the "log"
+ * trigger in src/components/app-tabs.tsx and app-tabs.web.tsx, plus an
+ * entry in src/components/top-nav.web.tsx (see git history).
+ * Stored data it writes (health, money, skills, heat) is untouched.
+ */
 import { useState } from 'react';
 import { View } from 'react-native';
 
@@ -55,7 +62,7 @@ function HealthLog() {
         <Field label="Drinks" placeholder="0" {...bind('drinks')} />
       </View>
       <Button label="Save health" color={HUD.health} onPress={save} />
-      <T muted size={12}>Phone sync (Apple Health, Health Connect) arrives in M1 and fills these in for you.</T>
+      <T muted variant="caption">Phone sync (Apple Health, Health Connect) arrives in M1 and fills these in for you.</T>
     </Panel>
   );
 }
@@ -90,7 +97,7 @@ function MoneyLog() {
         <Field label="Budgets total" {...bind('total')} />
       </View>
       <Button label="Save money" color={HUD.money} onPress={save} />
-      <T muted size={12}>Bank sync through Plaid arrives in M2.</T>
+      <T muted variant="caption">Bank sync through Plaid arrives in M2.</T>
     </Panel>
   );
 }
@@ -117,7 +124,7 @@ function SkillsLog() {
         <View key={s.id} style={styles.row}>
           <View style={{ flex: 1, minWidth: 140 }}>
             <T bold>{s.name}</T>
-            <T muted size={12}>
+            <T muted variant="caption">
               Level {skillLevel(s.xp)} · {s.xp} XP
             </T>
           </View>
@@ -183,7 +190,7 @@ function HeatLog() {
   const { dispatch, today } = useGame();
   return (
     <Panel title="Heat · own up">
-      <T muted size={12}>Each one adds Heat. It cools off by one star every 3 clean days.</T>
+      <T muted variant="caption">Each one adds Heat. It cools off by one star every 3 clean days.</T>
       <View style={styles.row}>
         {HEAT_BUTTONS.map((b) => (
           <Button key={b.type} small label={b.label} color={HUD.heat} onPress={() => dispatch({ type: 'reportHeat', date: today, event: b.type })} />

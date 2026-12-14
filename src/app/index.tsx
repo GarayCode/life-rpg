@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { DAILY_GOAL_XP } from '@/data/daily';
 import { useGame } from '@/data/store';
-import { HUD, STAT_LABELS, SUB_LABELS, type StatKey } from '@/hud/palette';
-import { Bar, Panel, Screen, T } from '@/hud/ui';
+import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
+import { StatIcon } from '@/hud/stat-icon';
+import { Bar, Card, CardTitle, ITEM_TITLE, Panel, Screen, SECTION_GAP, SectionIntro, T } from '@/hud/ui';
 
 const STATS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
@@ -12,87 +14,108 @@ function formatCash(n: number) {
 }
 
 export default function HudScreen() {
-  const { state, stats, dispatch } = useGame();
+  const { state, stats, daily, dispatch } = useGame();
   const [open, setOpen] = useState<StatKey | null>(null);
   const netWorth = state.money.netWorth?.at(-1)?.value;
 
   return (
-    <Screen>
-      <Panel>
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
-          <View>
-            <T muted size={12}>RANK</T>
-            <T size={34} bold>{stats.rank}</T>
+    <Screen gap={SECTION_GAP}>
+      <Panel title="Rank">
+        <Card>
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+            <View>
+              <T muted variant="caption">LEVEL</T>
+              <Text style={[ITEM_TITLE, { fontSize: 34, lineHeight: 40 }]}>{stats.rank}</Text>
+            </View>
+            <View style={{ alignItems: 'flex-end' }} accessibilityLabel={`Heat ${stats.heat} of 5`}>
+              <T muted variant="caption">HEAT</T>
+              <Text style={{ fontSize: 22, letterSpacing: 2 }}>
+                {Array.from({ length: 5 }, (_, i) => (
+                  <Text key={i} style={{ color: i < stats.heat ? HUD.heat : HUD.panelEdge }}>★</Text>
+                ))}
+              </Text>
+            </View>
           </View>
-          <View style={{ alignItems: 'flex-end' }} accessibilityLabel={`Heat ${stats.heat} of 5`}>
-            <T muted size={12}>HEAT</T>
-            <Text style={{ fontSize: 22, letterSpacing: 2 }}>
-              {Array.from({ length: 5 }, (_, i) => (
-                <Text key={i} style={{ color: i < stats.heat ? HUD.heat : HUD.panelEdge }}>★</Text>
-              ))}
-            </Text>
-          </View>
-        </View>
-        <Bar value={stats.rankProgress} color={HUD.xp} height={6} />
-        <T muted size={12}>
-          {state.totalXp.toLocaleString('en-US')} XP lifetime{stats.heat ? ` · XP cut ${stats.heat * 10}% by Heat` : ''}
-        </T>
+          <Bar value={stats.rankProgress} color={HUD.pink} height={6} />
+          <T muted variant="caption">
+            {state.totalXp.toLocaleString('en-US')} XP lifetime{stats.heat ? ` · XP cut ${stats.heat * 10}% by Heat` : ''}
+          </T>
+        </Card>
       </Panel>
 
-      <Pressable onPress={() => dispatch({ type: 'toggleCash' })} accessibilityRole="button" accessibilityHint="Shows or hides your balances">
-        <Panel>
-          <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <View>
-              <T muted size={12}>CASH</T>
-              <T size={22} bold color={HUD.money}>
-                {state.cashHidden ? '••••' : state.money.liquidCash !== undefined ? formatCash(state.money.liquidCash) : '—'}
-              </T>
+      <Panel title="Cash">
+        <Pressable onPress={() => dispatch({ type: 'toggleCash' })} accessibilityRole="button" accessibilityHint="Shows or hides your balances">
+          <Card>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <View>
+                <T muted variant="caption">ON HAND</T>
+                <Text style={[ITEM_TITLE, { color: HUD.money }]}>
+                  {state.cashHidden ? '••••' : state.money.liquidCash !== undefined ? formatCash(state.money.liquidCash) : '—'}
+                </Text>
+              </View>
+              <View style={{ alignItems: 'flex-end' }}>
+                <T muted variant="caption">NET WORTH</T>
+                <Text style={ITEM_TITLE}>{state.cashHidden ? '••••' : netWorth !== undefined ? formatCash(netWorth) : '—'}</Text>
+              </View>
             </View>
-            <View style={{ alignItems: 'flex-end' }}>
-              <T muted size={12}>NET WORTH</T>
-              <T size={22} bold>{state.cashHidden ? '••••' : netWorth !== undefined ? formatCash(netWorth) : '—'}</T>
-            </View>
-          </View>
-          <T muted size={12}>Tap to {state.cashHidden ? 'show' : 'hide'}</T>
-        </Panel>
-      </Pressable>
+            <T muted variant="caption">Tap to {state.cashHidden ? 'show' : 'hide'}</T>
+          </Card>
+        </Pressable>
+      </Panel>
 
-      <Panel title="Stats">
+      <Panel title="Today's stats">
+        <SectionIntro>{`Goal is ${DAILY_GOAL_XP} XP per stat. Resets at midnight. Tap a stat to see today's missions.`}</SectionIntro>
         {STATS.map((key) => {
-          const { score, subs } = stats[key];
+          const { xp, goal, missions } = daily[key];
           const color = HUD[key];
           const expanded = open === key;
+          const done = xp >= goal;
           return (
             <Pressable
               key={key}
               onPress={() => setOpen(expanded ? null : key)}
               accessibilityRole="button"
-              style={{ gap: 6, paddingVertical: 4 }}>
-              <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                <T bold>{STAT_LABELS[key]}</T>
-                <T bold color={color}>{score === null ? 'No data' : score}</T>
-              </View>
-              <Bar value={(score ?? 0) / 100} color={color} />
-              {expanded ? (
-                <View style={{ gap: 6, paddingLeft: 8, paddingTop: 4 }}>
-                  {subs.length === 0 ? <T muted size={13}>Log something to start this stat.</T> : null}
-                  {subs.map((s) => (
-                    <View key={s.key} style={{ gap: 3 }}>
-                      <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-                        <T muted size={13}>
-                          {SUB_LABELS[s.key] ?? s.key} · weight {Math.round(s.weight * 100)}%
-                        </T>
-                        <T size={13}>{s.value === null ? 'no data' : Math.round(s.value * 100)}</T>
-                      </View>
-                      <Bar value={s.value ?? 0} color={color} height={4} />
-                    </View>
-                  ))}
+              accessibilityLabel={`${STAT_LABELS[key]}: ${xp} of ${goal} XP today`}>
+              <Card gap={8} noAccent>
+                <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+                  <StatIcon stat={key} />
+                  <View style={{ flex: 1 }}>
+                    <CardTitle>{STAT_LABELS[key]}</CardTitle>
+                  </View>
+                  <T bold>
+                    {xp} / {goal} XP{done ? <Text style={{ color: HUD.success }}> ✓</Text> : null}
+                  </T>
                 </View>
-              ) : null}
+                <Bar value={xp / goal} color={color} />
+                {expanded ? (
+                  <View style={{ gap: 6, paddingLeft: 4, paddingTop: 2 }}>
+                    {missions.length === 0 ? <T muted variant="label">No {STAT_LABELS[key]} missions done yet today.</T> : null}
+                    {missions.map((m, i) => (
+                      <View key={i} style={{ flexDirection: 'row', justifyContent: 'space-between', gap: 8 }}>
+                        <View style={{ flex: 1 }}>
+                          <T variant="label">{m.title}</T>
+                        </View>
+                        <T variant="label" color={HUD.pink}>
+                          +{m.xp}
+                        </T>
+                      </View>
+                    ))}
+                  </View>
+                ) : null}
+              </Card>
             </Pressable>
           );
         })}
-        <T muted size={12}>Tap a stat to see what moved it.</T>
+        {daily.storyBonus ? (
+          <Card>
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
+              <CardTitle>My Story bonus</CardTitle>
+              <T bold color={HUD.pink}>
+                +{daily.storyBonus} XP
+              </T>
+            </View>
+          </Card>
+        ) : null}
       </Panel>
     </Screen>
   );

@@ -14,13 +14,13 @@ const US_CENTER: [number, number] = [-96, 38.5];
 
 /**
  * Marker built with DOM APIs only (no HTML strings), so event titles can't inject markup.
- * The dot is the anchor; the time tag floats to its right without shifting the pin.
+ * The dot is the anchor; the time and place tag floats to its right without shifting the pin.
  */
 function markerEl(item: PlacedItem): HTMLElement {
   const color = HUD[item.stat];
   const el = document.createElement('div');
   el.setAttribute('role', 'img');
-  el.setAttribute('aria-label', item.startsAt ? `${item.title} at ${formatTime(item.startsAt)}` : item.title);
+  el.setAttribute('aria-label', [item.title, item.startsAt ? `at ${formatTime(item.startsAt)}` : null, item.place ? `· ${item.place}` : null].filter(Boolean).join(' '));
   Object.assign(el.style, { position: 'relative', width: '18px', height: '18px', cursor: 'pointer', opacity: item.done ? '0.5' : '1' });
   const dot = document.createElement('div');
   Object.assign(dot.style, {
@@ -32,7 +32,7 @@ function markerEl(item: PlacedItem): HTMLElement {
     boxShadow: `0 0 0 2px ${color}, 0 0 14px ${color}`,
   });
   el.append(dot);
-  if (item.startsAt || item.stopNo) {
+  if (item.startsAt || item.stopNo || item.place) {
     const tag = document.createElement('div');
     if (item.stopNo) {
       const no = document.createElement('span');
@@ -40,7 +40,7 @@ function markerEl(item: PlacedItem): HTMLElement {
       Object.assign(no.style, {
         display: 'inline-block',
         minWidth: '16px',
-        marginRight: item.startsAt ? '6px' : '0',
+        marginRight: item.startsAt || item.place ? '6px' : '0',
         padding: '0 4px',
         borderRadius: '8px',
         background: color,
@@ -50,6 +50,19 @@ function markerEl(item: PlacedItem): HTMLElement {
       tag.append(no);
     }
     if (item.startsAt) tag.append(document.createTextNode(formatTime(item.startsAt)));
+    if (item.place) {
+      const place = document.createElement('span');
+      place.textContent = item.startsAt ? ` · ${item.place}` : item.place;
+      Object.assign(place.style, {
+        display: 'inline-block',
+        maxWidth: '200px',
+        overflow: 'hidden',
+        textOverflow: 'ellipsis',
+        verticalAlign: 'bottom',
+        whiteSpace: 'pre',
+      });
+      tag.append(place);
+    }
     Object.assign(tag.style, {
       position: 'absolute',
       left: '24px',

@@ -11,6 +11,7 @@ const MISS_TTL_MS = 86_400_000;
 const MIN_GAP_MS = 1100;
 
 type Cache = Record<string, LatLng | { miss: number }>;
+/** `name: null` means the spot has no name; retried after a day like a geocode miss. */
 
 export type GeocoderDeps = {
   fetch: typeof fetch;
@@ -60,6 +61,25 @@ export function candidates(q: string): string[] {
   return [...new Set(out.filter((c) => c.length >= 3))];
 }
 
+/**
+ * The venue named in the location text itself, if any: "Joe's Steakhouse, 60 E Grand Ave, …" → "Joe's Steakhouse",
+ * "Wrigley Field, Chicago" → "Wrigley Field". Undefined when the text leads with a street address.
+ */
+export function venueFromText(q: string): string | undefined {
+  const parts = q.split(',').map((p) => dropUnit(p.trim())).filter(Boolean);
+  if (!parts.length) return undefined;
+  const street = parts.findIndex((p) => /^\d+[a-z]?\s+\S/i.test(p));
+  if (street === 0) return undefined;
+  return street > 0 ? parts.slice(0, street).join(', ') : parts[0];
+}
+
+/** "700 Old Hickory Blvd #204, Brentwood, TN 37027" → "700 Old Hickory Blvd". */
+export function shortAddress(q: string): string {
+  const parts = q.split(',').map((p) => p.trim()).filter(Boolean);
+  const street = parts.find((p) => /^\d+[a-z]?\s+\S/i.test(p));
+  return dropUnit(street ?? parts[0] ?? q.trim()) || q.trim();
+}
+
 export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
   let cache: Cache = {};
   try {
@@ -74,10 +94,14 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
     } catch {}
   };
 
-  async function lookup(q: string): Promise<LatLng | null> {
+  async function throttle() {
     const wait = last + MIN_GAP_MS - deps.now();
     if (wait > 0) await deps.sleep(wait);
     last = deps.now();
+  }
+
+  async function lookup(q: string): Promise<LatLng | null> {
+    await throttle();
     const params = new URLSearchParams({ q, format: 'jsonv2', limit: '1' });
     const res = await deps.fetch(`https://nominatim.openstreetmap.org/search?${params}`, { headers: { Accept: 'application/json' } });
     if (!res.ok) throw new Error(`Geocoder error ${res.status}`);
@@ -113,5 +137,10 @@ export function createGeocoder(deps: GeocoderDeps = defaultDeps()) {
     return job;
   }
 
-  return { geocode };
+  /** Short label for a place: the venue named in the text, else the street address. No network call. */
+  function placeName(query: string, _at?: LatLng): Promise<string> {
+    return Promise.resolve(venueFromText(query) ?? shortAddress(query));
+  }
+
+  return { geocode, placeName };
 }
