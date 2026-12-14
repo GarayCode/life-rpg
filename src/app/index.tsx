@@ -59,7 +59,7 @@ export default function HudScreen() {
         </Panel>
       </Pressable>
 
-      <Panel title="Today's Stats">
+      <Panel title="Today's Stats" big>
         {STATS.map((key) => {
           const { xp, goal, missions } = daily[key];
           const color = HUD[key];
