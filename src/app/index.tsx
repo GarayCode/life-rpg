@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
+import { AssistantPanel } from '@/assistant/components';
+import { assistantOn } from '@/assistant/flags';
 import { DAILY_GOAL_XP } from '@/data/daily';
 import { useGame } from '@/data/store';
 import { QuickAddPanel } from '@/todo/components';
@@ -20,6 +22,8 @@ export default function HudScreen() {
       <StatusCard />
 
       <QuickAddPanel />
+
+      {assistantOn() ? <AssistantPanel /> : null}
 
       <Panel title="Today's stats">
         <SectionIntro>{`Goal is ${DAILY_GOAL_XP} XP per stat. Resets at midnight. Tap a stat to see today's missions.`}</SectionIntro>
