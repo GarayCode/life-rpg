@@ -64,6 +64,13 @@ export default function MapScreen() {
   }, [placed, route.plan]);
   const byId = useMemo(() => new Map(placed.map((p) => [p.id, p])), [placed]);
 
+  /** Today's remaining stops in the planned order (or time order until the plan is ready), as a Google Maps route. */
+  const openInGoogleMaps = () => {
+    const ids = route.plan?.order ?? placed.filter((p) => !p.done).map((p) => p.id);
+    const addrs = ids.map((id) => byId.get(id)?.location).filter((a): a is string => !!a);
+    if (addrs.length) Linking.openURL(googleMapsRoute(addrs, start ?? undefined));
+  };
+
   const locateMe = () => {
     if (Platform.OS !== 'web' || !navigator.geolocation) return setMeError('Location is not available here.');
     navigator.geolocation.getCurrentPosition(
@@ -92,7 +99,10 @@ export default function MapScreen() {
               </View>
             ))}
           </View>
-          <Button small label="Show my location" color={HUD.text} onPress={locateMe} />
+          <View style={[styles.row, { gap: 8 }]}>
+            <Button small label="Show my location" color={HUD.text} onPress={locateMe} />
+            {placed.some((p) => !p.done) ? <Button small label="Route in Google Maps" color={HUD.pink} onPress={openInGoogleMaps} /> : null}
+          </View>
         </View>
         {meError ? (
           <T size={12} color={HUD.heat}>
@@ -153,10 +163,7 @@ export default function MapScreen() {
           <Button
             label="Start in Google Maps"
             color={HUD.pink}
-            onPress={() => {
-              const addrs = (route.plan?.order ?? []).map((id) => byId.get(id)?.location).filter((a): a is string => !!a);
-              if (addrs.length) Linking.openURL(googleMapsRoute(addrs, start ?? undefined));
-            }}
+            onPress={openInGoogleMaps}
           />
         </Panel>
       ) : null}
