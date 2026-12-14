@@ -46,7 +46,7 @@ export function StatusCard() {
   ].filter(Boolean);
 
   return (
-    <View accessibilityLabel="Status">
+    <View>
       <View
         style={{
           backgroundColor: HUD.bg,
