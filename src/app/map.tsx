@@ -3,7 +3,8 @@ import { Linking, Platform, Pressable, View } from 'react-native';
 
 import { useGame } from '@/data/store';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
-import { Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
+import { StatIcon } from '@/hud/stat-icon';
+import { Button, Card, CardTitle, Field, Panel, Screen, SECTION_GAP, SectionIntro, SectionSubtitle, T, TextAction, styles } from '@/hud/ui';
 import { formatTime } from '@/integrations/google-calendar';
 import { CityMap } from '@/map/city-map';
 import type { PlacedItem } from '@/map/city-map.types';
@@ -94,8 +95,10 @@ export default function MapScreen() {
   };
 
   return (
-    <Screen>
-      <Panel title={`Today's map: ${new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}`}>
+    <Screen gap={SECTION_GAP}>
+      <Panel
+        title="Today's map"
+        subtitle={<SectionSubtitle>{new Date(`${today}T12:00:00`).toLocaleDateString('en-US', { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })}</SectionSubtitle>}>
         <CityMap items={numbered} me={me} home={home} focusId={focusId} routeLine={route.line} />
         <View style={[styles.row, { justifyContent: 'space-between' }]}>
           <View style={[styles.row, { gap: 12 }]}>
@@ -108,7 +111,7 @@ export default function MapScreen() {
               </View>
             ))}
           </View>
-          <Button small label="Show my location" color={HUD.text} onPress={locateMe} />
+          <Button small label="Show my location" color={HUD.pink} onPress={locateMe} />
         </View>
         {meError ? (
           <T variant="caption" color={HUD.heat}>
@@ -119,17 +122,15 @@ export default function MapScreen() {
 
       {route.plan && route.plan.order.length ? (
         <Panel title="Best route">
-          <T muted variant="caption">
-            Appointments keep their times; flexible stops go where they add the least driving. Drive times use typical road speeds, not
-            live traffic.
-          </T>
-          <T muted variant="caption">
+          <SectionIntro>
             {me
-              ? 'Starting from your current location.'
+              ? 'Starting from your current location. '
               : home
-                ? 'Starting from home. Tap "Show my location" to start from where you are.'
-                : 'Tap "Show my location", or add your home on the Account tab, to plan from a starting point.'}
-          </T>
+                ? 'Starting from home. Tap "Show my location" to start from where you are. '
+                : 'Tap "Show my location", or add your home on the Account tab, to plan from a starting point. '}
+            Appointments keep their times; flexible stops go where they add the least driving. Drive times use typical road speeds, not live
+            traffic.
+          </SectionIntro>
           {route.plan.order.map((id, n) => {
             const stop = byId.get(id);
             const leg = route.plan?.legs[n];
@@ -137,38 +138,44 @@ export default function MapScreen() {
             const mins = leg ? Math.round(leg.driveSec / 60) : 0;
             const miles = leg ? (leg.meters / 1609.34).toFixed(1) : '0';
             return (
-              <Pressable key={id} onPress={() => setFocusId(id)} accessibilityRole="button" style={{ flexDirection: 'row', gap: 10, paddingVertical: 4 }}>
-                <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: HUD[stop.stat], alignItems: 'center', justifyContent: 'center' }}>
-                  <T bold variant="label" color={HUD.bg}>
-                    {n + 1}
-                  </T>
-                </View>
-                <View style={{ flex: 1 }}>
-                  <T bold>
-                    {stop.title}
-                    {stop.startsAt ? ` · ${formatTime(stop.startsAt)}` : ''}
-                  </T>
-                  {leg && leg.driveSec > 0 ? (
-                    <T muted variant="caption">
-                      Leave by {formatTime(new Date(leg.leaveBy).toISOString())} · {mins} min · {miles} mi
+              <Pressable key={id} onPress={() => setFocusId(id)} accessibilityRole="button">
+                <Card style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                  <View style={{ width: 28, height: 28, borderRadius: 14, backgroundColor: HUD[stop.stat], alignItems: 'center', justifyContent: 'center' }}>
+                    <T bold variant="label" color={HUD.bg}>
+                      {n + 1}
                     </T>
-                  ) : (
-                    <T muted variant="caption">
-                      First stop
-                    </T>
-                  )}
-                  {leg && leg.lateBySec > 0 ? (
-                    <T variant="caption" color={HUD.heat}>
-                      Running late by {Math.ceil(leg.lateBySec / 60)} min
-                    </T>
-                  ) : null}
-                </View>
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <CardTitle>{stop.title}</CardTitle>
+                    {stop.startsAt ? (
+                      <T bold variant="label" color={HUD.header}>
+                        {formatTime(stop.startsAt)}
+                      </T>
+                    ) : null}
+                    {leg && leg.driveSec > 0 ? (
+                      <T muted variant="caption">
+                        Leave by {formatTime(new Date(leg.leaveBy).toISOString())} · {mins} min · {miles} mi
+                      </T>
+                    ) : (
+                      <T muted variant="caption">
+                        First stop
+                      </T>
+                    )}
+                    {leg && leg.lateBySec > 0 ? (
+                      <T variant="caption" color={HUD.heat}>
+                        Running late by {Math.ceil(leg.lateBySec / 60)} min
+                      </T>
+                    ) : null}
+                  </View>
+                </Card>
               </Pressable>
             );
           })}
           <Button
             label="Start in Google Maps"
             color={HUD.pink}
+            filled
+            width="70%"
             onPress={() => {
               const addrs = (route.plan?.order ?? []).map((id) => byId.get(id)?.location).filter((a): a is string => !!a);
               if (addrs.length) Linking.openURL(googleMapsRoute(addrs, start ?? undefined));
@@ -184,44 +191,43 @@ export default function MapScreen() {
       ) : null}
 
       <Panel title="Today's stops">
-        {items.length === 0 ? (
-          <T muted variant="label">
-            Nothing to map yet. Calendar appointments with a location, and hustles you add with an address, show up here.
-          </T>
-        ) : null}
+        <SectionIntro>
+          {items.length === 0
+            ? 'Nothing to map yet. Calendar appointments with a location, and hustles you add with an address, show up here.'
+            : 'Tap a stop to find it on the map.'}
+        </SectionIntro>
         {items.map((i) => {
           const at = coords[i.location];
           return (
-            <View key={i.id} style={{ gap: 6 }}>
+            <Card key={i.id} gap={8} style={i.done ? { opacity: 0.6 } : null}>
               <Pressable
                 onPress={() => at && setFocusId(i.id)}
                 accessibilityRole="button"
-                style={{ flexDirection: 'row', gap: 10, alignItems: 'center', paddingVertical: 4 }}>
-                <View style={{ width: 4, alignSelf: 'stretch', borderRadius: 2, backgroundColor: HUD[i.stat] }} />
+                style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}>
+                <StatIcon stat={i.stat} />
                 <View style={{ flex: 1 }}>
-                  <T bold muted={i.done}>
-                    {i.title}
-                  </T>
+                  <CardTitle>{i.title}</CardTitle>
                   <T muted variant="caption">
                     {i.startsAt ? `${formatTime(i.startsAt)} · ` : ''}
                     {i.location}
                   </T>
                 </View>
-                <T variant="caption" color={at ? HUD.success : at === null ? HUD.heat : HUD.muted}>
-                  {at ? 'On map' : at === null ? 'Not found' : 'Finding…'}
+                <T bold variant="caption" color={at ? HUD.success : at === null ? HUD.heat : HUD.muted}>
+                  {at ? 'ON MAP' : at === null ? 'NOT FOUND' : 'FINDING…'}
                 </T>
-                {at === null || i.location !== i.original ? (
-                  <Button
-                    small
-                    label="Edit"
-                    color={HUD.muted}
+              </Pressable>
+              {(at === null || i.location !== i.original) && editing !== i.id ? (
+                <View style={{ paddingLeft: 46 }}>
+                  <TextAction
+                    label="Edit address"
+                    a11y={`Edit the address for ${i.title}`}
                     onPress={() => {
                       setEditing(i.id);
                       setDraft(i.location);
                     }}
                   />
-                ) : null}
-              </Pressable>
+                </View>
+              ) : null}
               {editing === i.id ? (
                 <View style={styles.row}>
                   <Field label="Address to look up" value={draft} onChangeText={setDraft} />
@@ -237,7 +243,7 @@ export default function MapScreen() {
                   <Button small label="Cancel" color={HUD.muted} onPress={() => setEditing(null)} />
                 </View>
               ) : null}
-            </View>
+            </Card>
           );
         })}
         <T muted variant="micro">Map data © OpenStreetMap contributors. Addresses: OpenStreetMap Nominatim. Routes: OSRM.</T>
