@@ -22,12 +22,13 @@ const pinkBlock: ViewStyle = {
 const BANNER = require('@/assets/images/status-banner.jpg');
 /** Shown on the banner. The app has no player name setting yet. */
 const PLAYER_NAME = 'SAM';
-const CARD_FRAME: ViewStyle = {
+/** Banner frame: plain edge, rounded at the top only, so it joins the status card below. */
+const BANNER_FRAME: ViewStyle = {
   borderColor: HUD.panelEdge,
   borderWidth: 1,
-  borderTopColor: HUD.pink,
-  borderTopWidth: 3,
-  borderRadius: 4,
+  borderBottomWidth: 0,
+  borderTopLeftRadius: 4,
+  borderTopRightRadius: 4,
   overflow: 'hidden',
 };
 /** Darkens the bottom of the banner so the name reads. */
@@ -65,8 +66,8 @@ export function StatusCard() {
   ].filter(Boolean);
 
   return (
-    <View style={{ gap: 10 }}>
-      <View style={[CARD_FRAME, { height: cardHeight ?? 176 }]}>
+    <View>
+      <View style={[BANNER_FRAME, { height: cardHeight ?? 176 }]}>
         <Image source={BANNER} style={{ width: '100%', height: '100%' }} resizeMode="cover" accessibilityLabel="Your banner" />
         <View style={{ position: 'absolute', left: 0, right: 0, bottom: 0, height: 60, ...gradientFade }} />
         <Text style={[anton(26), { position: 'absolute', left: 12, bottom: 8, textShadowColor: '#000', textShadowRadius: 6, textShadowOffset: { width: 0, height: 2 } }]}>
@@ -81,7 +82,8 @@ export function StatusCard() {
           borderWidth: 1,
           borderTopColor: HUD.pink,
           borderTopWidth: 3,
-          borderRadius: 4,
+          borderBottomLeftRadius: 4,
+          borderBottomRightRadius: 4,
           overflow: 'hidden',
         }}>
         <View style={{ flexDirection: 'row' }}>
