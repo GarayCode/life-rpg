@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useGame } from '@/data/store';
 import { HUD, STAT_LABELS, SUB_LABELS, type StatKey } from '@/hud/palette';
 import { Bar, Panel, Screen, T } from '@/hud/ui';
+import { WeatherCard } from '@/weather/weather-card';
 
 const STATS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
@@ -38,6 +39,8 @@ export default function HudScreen() {
           {state.totalXp.toLocaleString('en-US')} XP lifetime{stats.heat ? ` · XP cut ${stats.heat * 10}% by Heat` : ''}
         </T>
       </Panel>
+
+      <WeatherCard />
 
       <Pressable onPress={() => dispatch({ type: 'toggleCash' })} accessibilityRole="button" accessibilityHint="Shows or hides your balances">
         <Panel>
