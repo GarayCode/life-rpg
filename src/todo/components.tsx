@@ -208,6 +208,37 @@ function MicButton({ listening, onPress }: { listening: boolean; onPress: () => 
   );
 }
 
+const TIPS: { label: string; items: string[] }[] = [
+  { label: 'Days', items: ['today, tomorrow, tonight', 'friday, next mon', 'in 3 days, 12/20'] },
+  { label: 'Times', items: ['6am, 6:30pm, 18:00', 'at 7, noon, tonight'] },
+  { label: 'Priority', items: ['!high  !med  !low', 'or p1  p2  p3, or say "high priority"'] },
+  { label: 'Repeats', items: ['daily, every weekday', 'every mon and wed, every 3 days', 'weekly'] },
+  { label: 'Reminders', items: ['remind 30m, remind 1h', '15 min before by default when there is a time', 'no reminder'] },
+  { label: 'Stat', items: ['#health  #money  #skills  #rep', 'or guessed from words like gym, pay, study, call'] },
+  { label: 'Checklist', items: ['anything after ": " split by commas', 'groceries tonight: milk, eggs'] },
+  { label: 'Voice', items: ['tap the mic and say it', '"call mom Friday at six o\'clock, remind me 30 minutes before"'] },
+];
+
+/** The "What can I type?" cheat sheet: one block per kind of thing, examples on their own lines. */
+function QuickAddTips() {
+  return (
+    <View style={{ gap: 14, paddingTop: 4 }}>
+      {TIPS.map((t) => (
+        <View key={t.label} style={{ gap: 3 }}>
+          <T size={13} bold color={HUD.header}>
+            {t.label}
+          </T>
+          {t.items.map((i) => (
+            <T key={i} size={13} muted>
+              {i}
+            </T>
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
 /** "gym tomorrow 6am !high" → a mission. Repeats become routines. */
 export function QuickAddPanel() {
   const { today, dispatch } = useGame();
@@ -302,16 +333,8 @@ export function QuickAddPanel() {
           </T>
         </View>
       ) : null}
-      {help ? (
-        <T muted size={12}>
-          Days: today, tomorrow, friday, next mon, in 3 days, 12/20.{'\n'}Times: 6am, 6:30pm, 18:00, at 7, noon, tonight.{'\n'}Priority: !high
-          !med !low (or p1 p2 p3).{'\n'}Repeats: daily, every weekday, every mon and wed, every 3 days, weekly.{'\n'}Reminders: remind 30m
-          (15m by default when there's a time), no reminder.{'\n'}Stat: #health #money #skills #rep, or guessed from words like gym, pay, study,
-          call.{'\n'}Checklist: anything after ": " split by commas, e.g. groceries tonight: milk, eggs.{'\n'}Voice: tap 🎤 and say it, e.g. "call mom Friday at six o'clock, remind me 30 minutes before".
-        </T>
-      ) : (
-        <TextLink label="What can I type?" onPress={() => setHelp(true)} />
-      )}
+      <TextLink label={help ? 'What can I type? ▴' : 'What can I type? ▾'} onPress={() => setHelp((h) => !h)} />
+      {help ? <QuickAddTips /> : null}
     </Panel>
   );
 }
