@@ -69,6 +69,7 @@ function markerEl(item: PlacedItem): HTMLElement {
     tag.className = 'pin-tag';
     if (item.stopNo) {
       const no = document.createElement('span');
+      no.className = 'pin-no';
       no.textContent = String(item.stopNo);
       Object.assign(no.style, {
         display: 'inline-block',
@@ -82,7 +83,11 @@ function markerEl(item: PlacedItem): HTMLElement {
       });
       tag.append(no);
     }
-    if (item.startsAt) tag.append(document.createTextNode(formatTime(item.startsAt)));
+    if (item.startsAt) {
+      const time = document.createElement('span');
+      time.textContent = formatTime(item.startsAt);
+      tag.append(time);
+    }
     Object.assign(tag.style, {
       position: 'absolute',
       left: `${size + 6}px`,
@@ -178,15 +183,66 @@ function meEl(heading?: number): HTMLElement {
 }
 
 /**
- * Tags flip to the left of pins near the right edge, are capped in width on small screens,
- * and the pin under the pointer comes to the front, so crowded tags can still be read.
+ * Tag layout. `layoutTags` puts each tag on whichever side of its pin has room; when neither side is clear
+ * of other pins and tags, the tag shrinks to its stop number (or hides). Tapping a pin still shows everything.
  */
 const PIN_CSS = `
-.pin-tag{max-width:min(46vw,220px);overflow:hidden;text-overflow:ellipsis}
+.pin-tag{box-sizing:border-box;overflow:hidden;text-overflow:ellipsis}
+.pin-tag>span:not(.pin-no){display:inline!important;max-width:none!important}
 [data-side=left]>.pin-tag{left:auto!important;right:calc(100% + 6px)}
+.pin-collapsed>.pin-tag>:not(.pin-no){display:none}
+.pin-collapsed>.pin-tag{font-size:0!important;padding:2px 3px!important}
+.pin-collapsed>.pin-tag>.pin-no{font-size:15px;margin:0!important}
+.pin-collapsed>.pin-tag:not(:has(.pin-no)),.pin-hidden>.pin-tag{display:none}
 [data-side]{z-index:1}
 [data-side]:hover,[data-side]:focus-within{z-index:3}
 `;
+
+const MAX_TAG = 220;
+const MIN_TAG = 70;
+const GAP = 6;
+
+const overlaps = (a: DOMRect, b: DOMRect) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+
+/** Places tags in order (earlier pins win), keeping them inside the map and off other pins and tags. */
+function layoutTags(container: HTMLElement, pins: HTMLElement[]) {
+  const frame = container.getBoundingClientRect();
+  const taken = pins.map((el) => (el.firstElementChild ?? el).getBoundingClientRect());
+  for (const el of pins) {
+    const tag = el.querySelector<HTMLElement>(':scope > .pin-tag');
+    if (!tag) continue;
+    el.classList.remove('pin-collapsed', 'pin-hidden');
+    const icon = el.getBoundingClientRect();
+    const room = { right: frame.right - icon.right - GAP - 4, left: icon.left - frame.left - GAP - 4 };
+    // Right side first when it has room for a full tag or more room than the left.
+    const order: ('right' | 'left')[] = room.right >= MAX_TAG || room.right >= room.left ? ['right', 'left'] : ['left', 'right'];
+    const sides = order.filter((side) => room[side] >= MIN_TAG);
+    let placed = false;
+    for (const side of sides) {
+      el.dataset.side = side;
+      tag.style.maxWidth = `${Math.min(MAX_TAG, room[side])}px`;
+      const r = tag.getBoundingClientRect();
+      if (!taken.some((t) => overlaps(r, t))) {
+        taken.push(r);
+        placed = true;
+        break;
+      }
+    }
+    if (placed) continue;
+    el.classList.add('pin-collapsed');
+    tag.style.maxWidth = '';
+    for (const side of ['right', 'left'] as const) {
+      el.dataset.side = side;
+      const r = tag.getBoundingClientRect();
+      if (r.width && r.left >= frame.left && r.right <= frame.right && !taken.some((t) => overlaps(r, t))) {
+        taken.push(r);
+        placed = true;
+        break;
+      }
+    }
+    if (!placed) el.classList.add('pin-hidden');
+  }
+}
 
 /** An HTML element pinned to a map point, so markers and popups keep the HUD look on Google Maps. */
 type Pin = google.maps.OverlayView & { el: HTMLElement; at: google.maps.LatLngLiteral };
@@ -206,12 +262,6 @@ function makePin(g: typeof google.maps, el: HTMLElement, at: google.maps.LatLngL
       this.el.style.left = `${p.x}px`;
       this.el.style.top = `${p.y}px`;
       this.el.style.transform = layer === 'floatPane' ? 'translate(-50%, calc(-100% - 16px))' : 'translate(-50%, -50%)';
-      if (layer === 'overlayMouseTarget') {
-        // Pins in the right part of the map put their tag on the left, so it isn't cut off at the edge.
-        const c = this.getProjection()?.fromLatLngToContainerPixel(this.at);
-        const width = (this.getMap() as google.maps.Map | null)?.getDiv().clientWidth ?? 0;
-        if (c && width) this.el.dataset.side = c.x > width * 0.55 ? 'left' : 'right';
-      }
     }
     onRemove() {
       this.el.remove();
@@ -248,6 +298,12 @@ export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
   const [ready, setReady] = useState(false);
   const [error, setError] = useState<string | null>(GOOGLE_MAPS_KEY ? null : 'no Google Maps API key set');
 
+  /** Your position and home first, then stops in order, so earlier stops keep their full tags. */
+  const relayout = () => {
+    if (!box.current) return;
+    layoutTags(box.current, [...extras.current, ...markers.current.values()].map((p) => p.el));
+  };
+
   const closePopup = () => {
     popup.current?.pin.setMap(null);
     popup.current = null;
@@ -283,8 +339,8 @@ export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
           gestureHandling: 'greedy',
         });
         m.addListener('click', closePopup);
-        // Panning doesn't redraw overlays; redraw pins when it settles so tags flip to the open side.
-        m.addListener('idle', () => [...markers.current.values(), ...extras.current].forEach((p) => p.draw()));
+        // Re-lay out tags whenever the view settles.
+        m.addListener('idle', relayout);
         // Route drawn under the pins: a soft glow plus a bright core line.
         route.current = [
           new g.Polyline({ map: m, strokeColor: HUD.pink, strokeOpacity: 0.25, strokeWeight: 12, clickable: false }),
@@ -334,6 +390,8 @@ export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
       ...(home ? [makePin(g, homeEl(), home, 'overlayMouseTarget')] : []),
     ];
     extras.current.forEach((p) => p.setMap(m));
+    // Pins draw on the next frame; lay tags out once they're on the page.
+    const frame = requestAnimationFrame(() => requestAnimationFrame(relayout));
 
     const points = [...items.map((i) => i.at), ...(me ? [me] : []), ...(home ? [home] : [])];
     if (points.length === 1) {
@@ -345,6 +403,7 @@ export function CityMap({ items, me, home, focusId, routeLine }: CityMapProps) {
       m.fitBounds(b, 60);
       g.event.addListenerOnce(m, 'idle', () => (m.getZoom() ?? 0) > 15 && m.setZoom(15));
     }
+    return () => cancelAnimationFrame(frame);
   }, [items, me, home, ready]);
 
   useEffect(() => {
