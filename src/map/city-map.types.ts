@@ -3,7 +3,7 @@ import type { MapItem } from './items';
 
 /**
  * `stopNo` is the item's position in today's planned route, when there is one.
- * `place` is the business or venue name at the spot, else its street address.
+ * `place` is the venue named in the location text, else its street address.
  */
 export type PlacedItem = MapItem & { at: LatLng; stopNo?: number; place?: string };
 

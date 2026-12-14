@@ -7,7 +7,7 @@ import { Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
 import { formatTime } from '@/integrations/google-calendar';
 import { CityMap } from '@/map/city-map';
 import type { PlacedItem } from '@/map/city-map.types';
-import { createGeocoder, type LatLng } from '@/map/geocode';
+import { createGeocoder, placeName, type LatLng } from '@/map/geocode';
 import { mapItems } from '@/map/items';
 import { googleMapsRoute } from '@/map/osrm';
 import { useRoute } from '@/map/use-route';
@@ -39,26 +39,10 @@ export default function MapScreen() {
     };
   }, [items, coords]);
 
-  const [places, setPlaces] = useState<Record<string, string>>({});
-  useEffect(() => {
-    let live = true;
-    for (const item of items) {
-      const at = coords[item.location];
-      if (!at || item.location in places) continue;
-      geocoder
-        .placeName(item.location, at)
-        .then((name) => live && setPlaces((p) => ({ ...p, [item.location]: name })))
-        .catch(() => undefined);
-    }
-    return () => {
-      live = false;
-    };
-  }, [items, coords, places]);
-
   const placed: PlacedItem[] = useMemo(
     () =>
-      items.flatMap((i) => (coords[i.location] ? [{ ...i, at: coords[i.location] as LatLng, place: places[i.location] }] : [])),
-    [items, coords, places],
+      items.flatMap((i) => (coords[i.location] ? [{ ...i, at: coords[i.location] as LatLng, place: placeName(i.location) }] : [])),
+    [items, coords],
   );
   const [home, setHome] = useState<LatLng | null>(null);
   useEffect(() => {
