@@ -8,8 +8,8 @@ import { GOOGLE_MAPS_KEY, loadGoogleMaps } from './google-maps';
  */
 export type LatLng = { lat: number; lng: number };
 
-/** v3: lookups moved from OpenStreetMap to Google, so older misses get another try. */
-const CACHE_KEY = 'life-rpg/geocode/v3';
+/** v4: Google lookups, street address first; older entries are looked up again. */
+const CACHE_KEY = 'life-rpg/geocode/v4';
 /** Misses are retried after a day, in case the lookup service or the address improves. */
 const MISS_TTL_MS = 86_400_000;
 /** Spaces lookups a little, well inside Google's per-second limit. */
