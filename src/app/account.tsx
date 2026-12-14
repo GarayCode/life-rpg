@@ -106,7 +106,7 @@ function HomePanel() {
       <SectionIntro>Marked on the Map. Routes start here when your location isn't shared.</SectionIntro>
       {state.homeAddress && !dirty && !editing ? (
         <Card>
-          <CardTitle>{state.homeAddress}</CardTitle>
+          <T variant="label">{state.homeAddress}</T>
           <View style={{ flexDirection: 'row', gap: 18 }}>
             <TextAction label="Edit" a11y="Edit home address" onPress={() => setEditing(true)} />
             <TextAction label="Clear" a11y="Clear home address" onPress={() => dispatch({ type: 'setHome', address: '' })} />
