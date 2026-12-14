@@ -17,9 +17,9 @@ export default function HudScreen() {
 
   return (
     <Screen gap={SECTION_GAP}>
-      <QuickAddPanel />
-
       <StatusCard />
+
+      <QuickAddPanel />
 
       <Panel title="Today's stats">
         <SectionIntro>{`Goal is ${DAILY_GOAL_XP} XP per stat. Resets at midnight. Tap a stat to see today's missions.`}</SectionIntro>
