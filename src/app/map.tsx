@@ -127,7 +127,7 @@ export default function MapScreen() {
         ) : null}
       </Panel>
 
-      <Panel title="Today's stops">
+      <Panel title="Today's stops" bare>
         <SectionIntro>
           {items.length === 0
             ? 'Nothing to map yet. Calendar appointments with a location, and hustles you add with an address, show up here.'

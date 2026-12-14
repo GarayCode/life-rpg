@@ -25,9 +25,12 @@ export function Panel({
   title,
   leading,
   subtitle,
+  bare,
   children,
 }: {
   title?: string;
+  /** No box or outline; content keeps the same inset (and width) as a boxed panel. */
+  bare?: boolean;
   /** Shown left of the title on the same line, e.g. an avatar. */
   leading?: ReactNode;
   /** Shown right under the title, beside `leading` (e.g. the date). */
@@ -36,7 +39,7 @@ export function Panel({
 }) {
   const heading = title ? <Text style={styles.panelTitle}>{title.toUpperCase()}</Text> : null;
   return (
-    <View style={styles.panel}>
+    <View style={[styles.panel, bare ? { backgroundColor: 'transparent', borderColor: 'transparent' } : null]}>
       {leading ? (
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
           {leading}
