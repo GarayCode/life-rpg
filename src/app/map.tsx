@@ -90,6 +90,7 @@ export default function MapScreen() {
   );
 
   /** Today's remaining stops in the planned order (or time order until the plan is ready), as a Google Maps route. */
+  const hasStops = placed.some((p) => !p.done);
   const openInGoogleMaps = () => {
     const ids = route.plan?.order ?? placed.filter((p) => !p.done).map((p) => p.id);
     const addrs = ids.map((id) => byId.get(id)?.location).filter((a): a is string => !!a);
@@ -131,11 +132,16 @@ export default function MapScreen() {
             <View style={{ flexShrink: 1 }}>
               <Button small label="Show My Location" color={HUD.pink} filled onPress={locateMe} />
             </View>
-            {placed.some((p) => !p.done) ? (
-              <View style={{ flexShrink: 1 }}>
-                <Button small label="Route in Google Maps" color={HUD.pink} filled onPress={openInGoogleMaps} />
-              </View>
-            ) : null}
+            {/* Always shown so it's easy to find; greyed out until today has a stop left on the map. */}
+            <View style={{ flexShrink: 1 }}>
+              <Button
+                small
+                label="Route in Google Maps"
+                color={hasStops ? HUD.pink : HUD.muted}
+                filled={hasStops}
+                onPress={hasStops ? openInGoogleMaps : () => setMeError('No stops left on today’s map to route.')}
+              />
+            </View>
           </View>
         </View>
         {meError ? (
