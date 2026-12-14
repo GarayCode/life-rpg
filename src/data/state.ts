@@ -73,6 +73,7 @@ export type Action =
   | { type: 'completeChapter'; date: string; storyId: string; chapterId: string }
   | { type: 'uncompleteChapter'; storyId: string; chapterId: string }
   | { type: 'removeStory'; storyId: string }
+  | { type: 'toggleStoryCollapsed'; storyId: string }
   | { type: 'editStory'; storyId: string; title: string; stat: StatKey; chapters: { id?: string; title: string }[] }
   | { type: 'editHustle'; id: string; edit: HustleEdit | null }
   | { type: 'saveSideJob'; id?: string; title: string; stat: StatKey; xp: number }
@@ -279,6 +280,8 @@ export function reducer(state: GameState, action: Action): GameState {
         }),
       };
     }
+    case 'toggleStoryCollapsed':
+      return { ...state, stories: state.stories.map((s) => (s.id === action.storyId ? { ...s, collapsed: !s.collapsed } : s)) };
     case 'removeStory':
       return { ...state, stories: state.stories.filter((s) => s.id !== action.storyId) };
     case 'toggleCash':

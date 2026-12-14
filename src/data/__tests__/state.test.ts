@@ -141,3 +141,14 @@ describe('editStory reorder', () => {
     expect(after[0].doneOn).toBeUndefined();
   });
 });
+
+describe('toggleStoryCollapsed', () => {
+  it('hides and shows a story\'s chapters', () => {
+    let s = reducer(INITIAL_STATE, { type: 'addStory', date: D, title: 'Run a 5K', stat: 'health', chapters: ['Walk', 'Jog'] });
+    const id = s.stories[0].id;
+    s = reducer(s, { type: 'toggleStoryCollapsed', storyId: id });
+    expect(s.stories[0].collapsed).toBe(true);
+    s = reducer(s, { type: 'toggleStoryCollapsed', storyId: id });
+    expect(s.stories[0].collapsed).toBe(false);
+  });
+});

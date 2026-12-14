@@ -556,23 +556,41 @@ function MyStory() {
       {active.map((s) => {
         const finished = s.chapters.filter((c) => c.doneOn).length;
         const next = s.chapters.find((c) => !c.doneOn);
+        const toggle = () => dispatch({ type: 'toggleStoryCollapsed', storyId: s.id });
         return (
           <View key={s.id} style={[{ gap: 6 }, ENTRY_CARD]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
               <StatIcon stat={s.stat} />
               <View style={{ flex: 1 }}>
-                <Text style={ITEM_TITLE}>{s.title.toUpperCase()}</Text>
+                <Pressable
+                  onPress={toggle}
+                  accessibilityRole="button"
+                  accessibilityLabel={`${s.collapsed ? 'Show' : 'Hide'} chapters of ${s.title}`}
+                  accessibilityState={{ expanded: !s.collapsed }}>
+                  <Text style={ITEM_TITLE}>{s.title.toUpperCase()}</Text>
+                </Pressable>
                 <View style={{ flexDirection: 'row', gap: 18 }}>
                   <TextAction label="Edit" a11y={`Edit ${s.title}`} onPress={() => setEditingId(s.id)} />
                   <TextAction label="Remove" a11y={`Remove ${s.title}`} onPress={() => setRemovingId(s.id)} />
                 </View>
               </View>
-              <T muted variant="caption">
-                {finished}/{s.chapters.length}
-              </T>
+              {/* Count and chevron: tap to hide or show the chapters. */}
+              <Pressable
+                onPress={toggle}
+                accessibilityRole="button"
+                accessibilityLabel={`${s.collapsed ? 'Show' : 'Hide'} chapters of ${s.title}`}
+                accessibilityState={{ expanded: !s.collapsed }}
+                hitSlop={8}
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: TAP_TARGET }}>
+                <T muted variant="caption">
+                  {finished}/{s.chapters.length}
+                  {s.collapsed ? ' chapters' : ''}
+                </T>
+                <Text style={{ color: HUD.muted, fontSize: TYPE.label.fontSize }}>{s.collapsed ? '▸' : '▾'}</Text>
+              </Pressable>
             </View>
             <Bar value={finished / s.chapters.length} color={HUD[s.stat]} height={6} />
-            {s.chapters.map((c, i) => (
+            {(s.collapsed ? [] : s.chapters).map((c, i) => (
               <Pressable
                 key={c.id}
                 // Tick the next chapter to finish it; tap a finished one to unmark it.
