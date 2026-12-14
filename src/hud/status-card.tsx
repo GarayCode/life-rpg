@@ -11,6 +11,11 @@ import { HEADER_FONT, HUD } from './palette';
 import { Button, T } from './ui';
 
 const PINK_GRADIENT = `linear-gradient(160deg, ${HUD.pink} 0%, #B3125F 100%)`;
+/** The same pink gradient without the slanted edge, for the XP bar fill. */
+const pinkFill: ViewStyle = {
+  backgroundColor: HUD.pink,
+  ...(Platform.OS === 'web' ? ({ backgroundImage: PINK_GRADIENT } as object) : ({ experimental_backgroundImage: PINK_GRADIENT } as object)),
+};
 /** Hot pink gradient: CSS on web, the experimental gradient style on native, solid pink where neither works. */
 const pinkBlock: ViewStyle = {
   backgroundColor: HUD.pink,
@@ -74,8 +79,9 @@ export function StatusCard() {
   const ticker = [
     parts?.advice ? parts.advice.replace(/\.$/, '') : null,
     stopsLeft ? `${stopsLeft} stop${stopsLeft === 1 ? '' : 's'} left` : null,
-    stats.heat ? `XP cut ${stats.heat * 10}% by Heat` : `${toNext.toLocaleString('en-US')} XP to Level ${level + 1}`,
   ].filter(Boolean);
+  const progress = Math.max(0, Math.min(1, stats.rankProgress));
+  const xpLine = `${toNext.toLocaleString('en-US')} XP to Level ${level + 1}${stats.heat ? ` · XP cut ${stats.heat * 10}%` : ''}`;
 
   return (
     <View>
@@ -167,11 +173,26 @@ export function StatusCard() {
           </View>
         </View>
 
-        <View style={{ backgroundColor: '#000', borderTopColor: HUD.panelEdge, borderTopWidth: 1, paddingVertical: 8, paddingHorizontal: 12 }}>
-          <Text numberOfLines={2} style={{ color: HUD.header, fontSize: 13, fontWeight: '500' }}>
-            ▸ {ticker.join('  ·  ').toUpperCase()}
-          </Text>
+        <View
+          style={{ height: 34, backgroundColor: '#2A0F1E', borderTopColor: HUD.panelEdge, borderTopWidth: 1, justifyContent: 'center' }}
+          accessibilityLabel={`${xpLine}, ${Math.round(progress * 100)}% of the way`}>
+          <View style={[pinkFill, { position: 'absolute', left: 0, top: 0, bottom: 0, width: `${progress * 100}%` }]} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', paddingHorizontal: 12 }}>
+            {/* Dark text reads on the pink fill; light text once the fill is too short to sit under it. */}
+            <Text numberOfLines={1} style={{ flex: 1, color: progress >= 0.5 ? HUD.bg : HUD.text, fontSize: 13, fontWeight: '700' }}>
+              ▸ {xpLine.toUpperCase()}
+            </Text>
+            <Text style={{ color: HUD.text, fontSize: 13, fontWeight: '700' }}>{Math.round(progress * 100)}%</Text>
+          </View>
         </View>
+
+        {ticker.length ? (
+          <View style={{ backgroundColor: '#000', borderTopColor: HUD.panelEdge, borderTopWidth: 1, paddingVertical: 8, paddingHorizontal: 12 }}>
+            <Text numberOfLines={2} style={{ color: HUD.header, fontSize: 13, fontWeight: '500' }}>
+              ▸ {ticker.join('  ·  ').toUpperCase()}
+            </Text>
+          </View>
+        ) : null}
       </View>
     </View>
   );
