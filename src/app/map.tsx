@@ -136,7 +136,7 @@ export default function MapScreen() {
                   ? 'Starting from your current location.'
                   : home
                     ? 'Starting from home. Tap "Show My Location" to start from where you are.'
-                    : 'Tap "Show My Location", or add your home on the Account tab, to plan from a starting point.'
+                    : 'Tap "Show My Location", or add your home on the Profile tab, to plan from a starting point.'
               } Appointments keep their times; flexible stops go where they add the least driving. Tap a stop to find it on the map.`}
         </SectionIntro>
         {route.loading ? <T muted variant="caption">Planning route…</T> : null}
