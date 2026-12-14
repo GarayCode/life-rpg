@@ -126,7 +126,7 @@ function CalendarHustles() {
     <View style={{ gap: 12 }}>
       <View style={{ gap: 4, marginBottom: SECTION_INTRO_GAP }}>
       {!cal.configured ? (
-        <T muted variant="caption">Add your Google client ID to import today's appointments (see Account).</T>
+        <T muted variant="caption">Add your Google client ID to import today's appointments (see Profile).</T>
       ) : cal.connected ? (
         <T muted variant="caption">
           {cal.syncing

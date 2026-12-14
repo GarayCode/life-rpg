@@ -10,7 +10,7 @@ const ITEMS = [
   { href: '/', label: 'HUD' },
   { href: '/missions', label: 'Missions' },
   { href: '/map', label: 'Map' },
-  { href: '/account', label: 'Account' },
+  { href: '/account', label: 'Profile' },
 ] as const;
 
 /**
