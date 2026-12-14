@@ -88,25 +88,30 @@ const hourLabel = (iso: string) => {
 
 const isWet = (code: number) => /Drizzle|Rain|Snow|Thunder/.test(describe(code).label);
 
+/** What kind of weather the headline is about; the HUD colours it. */
+export type WeatherTone = 'storm' | 'wet' | 'snow' | 'hot' | 'freezing' | 'fog' | 'dry';
+
 /**
- * A short headline ("Raining now", "Rain after 4 PM") for the weather row, and advice that ties it
- * to the rest of today's stops. `stopsLeft` is how many of Today's Stops are not done yet.
+ * A short headline ("Raining now", "Rain after 4 PM") for the weather row, its tone, and advice that
+ * ties it to the rest of today's stops. `stopsLeft` is how many of Today's Stops are not done yet.
  */
-export function weatherParts(f: Forecast, stopsLeft: number): { headline: string; advice: string } {
+export function weatherParts(f: Forecast, stopsLeft: number): { headline: string; tone: WeatherTone; advice: string } {
   const stops = stopsLeft > 0;
-  const snow = /Snow/.test(describe(f.code).label);
+  const label = describe(f.code).label;
   if (isWet(f.code)) {
+    const tone: WeatherTone = /Thunder/.test(label) ? 'storm' : /Snow/.test(label) ? 'snow' : 'wet';
     const dryAt = f.hourly.find((h) => h.chance < RAIN_LIKELY / 2);
-    const headline = `${snow ? 'Snowing' : 'Raining'} now`;
+    const headline = tone === 'storm' ? 'Storms now' : `${tone === 'snow' ? 'Snowing' : 'Raining'} now`;
     if (dryAt && dryAt !== f.hourly[0])
-      return { headline, advice: `Easing around ${hourLabel(dryAt.time)}.${stops ? ' Push outdoor stops later if you can.' : ''}` };
-    return { headline, advice: stops ? 'Bring a jacket for your stops.' : '' };
+      return { headline, tone, advice: `Easing around ${hourLabel(dryAt.time)}.${stops ? ' Push outdoor stops later if you can.' : ''}` };
+    return { headline, tone, advice: stops ? 'Bring a jacket for your stops.' : '' };
   }
   const wetAt = f.hourly.find((h) => h.chance >= RAIN_LIKELY);
-  if (wetAt) return { headline: `Rain after ${hourLabel(wetAt.time)}`, advice: stops ? 'Plan outdoor stops early.' : '' };
-  if (f.high >= 90) return { headline: `Hot, up to ${f.high}°`, advice: stops ? 'Bring water for your stops.' : '' };
-  if (f.low <= 25) return { headline: `Cold, down to ${f.low}°`, advice: stops ? 'Layer up for your stops.' : '' };
-  return { headline: 'Dry all day', advice: stops ? 'Good day to run your stops.' : '' };
+  if (wetAt) return { headline: `Rain after ${hourLabel(wetAt.time)}`, tone: 'wet', advice: stops ? 'Plan outdoor stops early.' : '' };
+  if (f.high >= 90) return { headline: `Hot, high ${f.high}°`, tone: 'hot', advice: stops ? 'Bring water for your stops.' : '' };
+  if (f.low <= 32) return { headline: `Freezing, low ${f.low}°`, tone: 'freezing', advice: stops ? 'Layer up for your stops.' : '' };
+  if (label === 'Fog') return { headline: 'Foggy now', tone: 'fog', advice: stops ? 'Allow extra driving time.' : '' };
+  return { headline: 'Dry all day', tone: 'dry', advice: stops ? 'Good day to run your stops.' : '' };
 }
 
 /** Headline and advice as one line. */
