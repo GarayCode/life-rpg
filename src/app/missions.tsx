@@ -116,7 +116,7 @@ function MissionRow({
       </View>
       {taken ? <FocusStar m={taken} /> : null}
       {taken?.status === 'active' && taken.started ? (
-        <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => setConfirmingDone(true)} />
+        <Button small width={ACTION_WIDTH} label="Done" color={HUD.pink} filled onPress={() => setConfirmingDone(true)} />
       ) : (
         <Button small width={ACTION_WIDTH} label="Start" color={HUD.action} onPress={() => dispatch({ type: 'startMission', date: today, mission: m, optional })} />
       )}
