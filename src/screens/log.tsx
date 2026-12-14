@@ -1,7 +1,8 @@
 /**
  * Log screen: HIDDEN for now (not a route, no tab).
  * To restore: move this file back to src/app/log.tsx and re-add the "log"
- * trigger in src/components/app-tabs.tsx and app-tabs.web.tsx (see git history).
+ * trigger in src/components/app-tabs.tsx and app-tabs.web.tsx, plus an
+ * entry in src/components/top-nav.web.tsx (see git history).
  * Stored data it writes (health, money, skills, heat) is untouched.
  */
 import { useState } from 'react';
