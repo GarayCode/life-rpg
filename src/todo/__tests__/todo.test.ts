@@ -138,3 +138,16 @@ describe('start', () => {
     expect(s.missions[0].started).toBe(true);
   });
 });
+
+describe('spoken quick add', () => {
+  it('reads dictation phrasing', () => {
+    expect(parseQuickAdd('Gym tomorrow at 6 a.m. high priority', MON)).toMatchObject({ title: 'Gym', on: TUE, dueTime: '06:00', priority: 'high' });
+    expect(parseQuickAdd("call mom friday at six o'clock remind me 30 minutes before", MON)).toMatchObject({ title: 'Call mom', on: '2026-12-18', dueTime: '18:00', remindBefore: 30 });
+    expect(parseQuickAdd('standup every week day at half past 9 a.m.', MON)).toMatchObject({ title: 'Standup', recurrence: { kind: 'weekdays' }, dueTime: '09:30' });
+    expect(parseQuickAdd('pay bills the day after tomorrow it is important', MON)).toMatchObject({ on: '2026-12-16', priority: 'high' });
+    expect(parseQuickAdd('groceries tonight with a list of milk, eggs and bread', MON)).toMatchObject({ title: 'Groceries', subtasks: ['milk', 'eggs', 'bread'] });
+    expect(parseQuickAdd('water plants every other day low priority remind me an hour before at 7 30 pm', MON)).toMatchObject({
+      recurrence: { kind: 'interval', every: 2 }, priority: 'low', remindBefore: 60, dueTime: '19:30',
+    });
+  });
+});

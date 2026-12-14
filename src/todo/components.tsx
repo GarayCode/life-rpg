@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { useGame } from '@/data/store';
@@ -9,6 +9,7 @@ import { Button, Field, Panel, T, styles } from '@/hud/ui';
 
 import { formatDay, formatHM, parseQuickAdd } from './quick-add';
 import { describeRule, routineStreak, streakBonus, WEEKDAY_SHORT } from './recurrence';
+import { speechSupported, startDictation } from './speech';
 import { reminderPermission, requestReminderPermission, type ReminderPermission } from './reminders';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
@@ -171,6 +172,27 @@ export function QuickAddPanel() {
   const { today, dispatch } = useGame();
   const [text, setText] = useState('');
   const [help, setHelp] = useState(false);
+  const [listening, setListening] = useState(false);
+  const [voiceError, setVoiceError] = useState<string | null>(null);
+  const stopRef = useRef<(() => void) | null>(null);
+  const [canSpeak, setCanSpeak] = useState(false);
+  useEffect(() => {
+    setCanSpeak(speechSupported());
+    return () => stopRef.current?.();
+  }, []);
+  const toggleMic = () => {
+    if (listening) return stopRef.current?.();
+    setVoiceError(null);
+    setListening(true);
+    stopRef.current = startDictation({
+      onText: (t) => setText(t),
+      onEnd: () => {
+        setListening(false);
+        stopRef.current = null;
+      },
+      onError: setVoiceError,
+    });
+  };
   const parsed = parseQuickAdd(text, today);
   const add = () => {
     if (!parsed) return;
@@ -207,8 +229,19 @@ export function QuickAddPanel() {
     <Panel title="Quick add">
       <View style={[styles.row, { alignItems: 'flex-end' }]}>
         <Field label="Type it like you'd say it" placeholder="gym tomorrow 6am !high" value={text} onChangeText={setText} onSubmitEditing={add} returnKeyType="done" />
+        {canSpeak ? <Button small label={listening ? '■ Stop' : '🎤'} color={listening ? HUD.health : HUD.action} onPress={toggleMic} /> : null}
         <Button small label="Add" color={HUD.pink} filled onPress={add} />
       </View>
+      {listening ? (
+        <T size={12} color={HUD.health}>
+          Listening… say it like "gym tomorrow at 6 a.m., high priority".
+        </T>
+      ) : null}
+      {voiceError ? (
+        <T size={12} color={HUD.heat}>
+          {voiceError}
+        </T>
+      ) : null}
       {parsed ? (
         <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
           <StatIcon stat={parsed.stat} />
@@ -233,7 +266,7 @@ export function QuickAddPanel() {
           Days: today, tomorrow, friday, next mon, in 3 days, 12/20.{'\n'}Times: 6am, 6:30pm, 18:00, at 7, noon, tonight.{'\n'}Priority: !high
           !med !low (or p1 p2 p3).{'\n'}Repeats: daily, every weekday, every mon and wed, every 3 days, weekly.{'\n'}Reminders: remind 30m
           (15m by default when there's a time), no reminder.{'\n'}Stat: #health #money #skills #rep, or guessed from words like gym, pay, study,
-          call.{'\n'}Checklist: anything after ": " split by commas, e.g. groceries tonight: milk, eggs.
+          call.{'\n'}Checklist: anything after ": " split by commas, e.g. groceries tonight: milk, eggs.{'\n'}Voice: tap 🎤 and say it, e.g. "call mom Friday at six o'clock, remind me 30 minutes before".
         </T>
       ) : (
         <TextLink label="What can I type?" onPress={() => setHelp(true)} />
