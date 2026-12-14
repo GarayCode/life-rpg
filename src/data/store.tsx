@@ -2,10 +2,11 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useState, type Dispatch, type ReactNode } from 'react';
 
 import { startAutoSync } from '@/integrations/use-calendar';
+import { syncReminders } from '@/todo/reminders';
 
 import { computeDaily, type DailyStats } from './daily';
 import { localToday } from './dates';
-import { expireMissions, INITIAL_STATE, reducer, type Action, type GameState } from './state';
+import { INITIAL_STATE, reducer, rollover, type Action, type GameState } from './state';
 import { computeStats, type Stats } from './stats';
 
 const STORAGE_KEY = 'life-rpg/state/v1';
@@ -31,7 +32,7 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
       .then((raw) => {
-        if (raw) dispatch({ type: 'hydrate', state: expireMissions(JSON.parse(raw) as GameState, today) });
+        if (raw) dispatch({ type: 'hydrate', state: rollover({ ...INITIAL_STATE, ...(JSON.parse(raw) as GameState) }, today) });
       })
       .catch(() => {})
       .finally(() => {
@@ -43,6 +44,16 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (ready.current) AsyncStorage.setItem(STORAGE_KEY, JSON.stringify(state)).catch(() => {});
   }, [state]);
+
+  // A new day while the app is open: carry over unfinished to-dos and put today's routines on the board.
+  useEffect(() => {
+    if (hydrated) dispatch({ type: 'rollover', date: today });
+  }, [hydrated, today]);
+
+  // Keep reminder notifications in step with today's missions.
+  useEffect(() => {
+    if (hydrated) syncReminders(state.missions, today);
+  }, [hydrated, state.missions, today]);
 
   // Start calendar auto-sync only after saved state has loaded, so imports aren't overwritten.
   useEffect(() => (hydrated ? startAutoSync(dispatch) : undefined), [hydrated]);

@@ -18,6 +18,8 @@ import { Bar, Button, ENTRY_CARD, Field, ITEM_TITLE, Panel, Screen, SECTION_GAP,
 import { TAP_TARGET, TYPE } from '@/hud/type';
 import { formatTime, timeOnDate } from '@/integrations/google-calendar';
 import { syncCalendar, updateCalendarMission, useCalendar } from '@/integrations/use-calendar';
+import { FocusPanel, FocusStar, QuickAddPanel, RoutinesPanel, sortTodos, TodoDetails, todoMeta, UpcomingPanel } from '@/todo/components';
+import { routineStreak } from '@/todo/recurrence';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
@@ -51,7 +53,11 @@ function MissionRow({
   const [confirming, setConfirming] = useState(false);
   const [confirmingDone, setConfirmingDone] = useState(false);
   const [editing, setEditing] = useState(false);
+  const [details, setDetails] = useState(false);
   const celebrate = useCelebrate();
+  const routine = taken?.recurId ? state.routines.find((r) => r.id === taken.recurId) : undefined;
+  const meta = taken ? todoMeta(taken, routine ? routineStreak(routine, state.missions, today).current : undefined) : '';
+  const tunable = taken?.status === 'active';
   // Finished missions leave the list once confirmed (still saved for XP).
   if (taken?.status === 'completed') return null;
   const complete = () => {
@@ -61,7 +67,8 @@ function MissionRow({
     dispatch({ type: 'completeMission', date: today, id: m.id });
   };
   return (
-    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }, card ? ENTRY_CARD : null]}>
+    <View style={card ? ENTRY_CARD : null}>
+    <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, card ? null : { paddingVertical: 6 }]}>
       <StatIcon stat={m.stat} />
       <View style={{ flex: 1 }}>
         <Text style={ITEM_TITLE}>{m.title.toUpperCase()}</Text>
@@ -70,9 +77,15 @@ function MissionRow({
           {STAT_LABELS[m.stat]} · {m.xp} XP
           {m.location ? ` · ${m.location}` : ''}
         </T>
-        {removable || editable || calendar ? (
+        {meta ? (
+          <T variant="caption" color={HUD.header}>
+            {meta}
+          </T>
+        ) : null}
+        {removable || editable || calendar || tunable ? (
           <View style={{ flexDirection: 'row', gap: 18 }}>
             {editable || calendar ? <TextAction label="Edit" a11y={`Edit ${m.title}`} onPress={() => setEditing(true)} /> : null}
+            {tunable ? <TextAction label={details ? 'Hide details' : 'Details'} a11y={`Priority, time, reminder and checklist for ${m.title}`} onPress={() => setDetails((d) => !d)} /> : null}
             {removable ? <TextAction label="Remove" a11y={`Remove ${m.title}`} onPress={() => setConfirming(true)} /> : null}
           </View>
         ) : null}
@@ -101,6 +114,7 @@ function MissionRow({
           )
         ) : null}
       </View>
+      {taken ? <FocusStar m={taken} /> : null}
       <Button small width={ACTION_WIDTH} label="Done" color={HUD.action} onPress={() => setConfirmingDone(true)} />
       <ConfirmModal
         visible={confirmingDone}
@@ -111,6 +125,8 @@ function MissionRow({
         onCancel={() => setConfirmingDone(false)}
         onConfirm={complete}
       />
+    </View>
+    {details && tunable && taken ? <TodoDetails m={taken} /> : null}
     </View>
   );
 }
@@ -678,7 +694,7 @@ export default function MissionsScreen() {
   };
   const board = dailyBoard(today, scores).map((m) => withEdits(m, state.hustleEdits));
   const optional = [...optionalBoard(today, scores).map((m) => withEdits(m, state.hustleEdits)), ...state.sideJobs];
-  const custom = state.missions.filter((m) => m.id.startsWith('custom:') && m.acceptedOn === today);
+  const custom = sortTodos(state.missions.filter((m) => (m.id.startsWith('custom:') || m.recurId) && m.acceptedOn === today && m.status === 'active'));
   const motivation = currentMotivation(today);
   const todayLabel = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', {
     weekday: 'long',
@@ -708,6 +724,14 @@ export default function MissionsScreen() {
         ))}
         <AddHustle />
       </Panel>
+
+      <FocusPanel renderRow={(m) => <MissionRow m={m} removable editable card />} />
+
+      <QuickAddPanel />
+
+      <RoutinesPanel />
+
+      <UpcomingPanel />
 
       <MyStory />
 
