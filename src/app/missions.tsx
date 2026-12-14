@@ -18,7 +18,7 @@ import { Bar, Button, ENTRY_CARD, Field, ITEM_TITLE, Panel, Screen, SECTION_GAP,
 import { TAP_TARGET, TYPE } from '@/hud/type';
 import { formatTime, timeOnDate } from '@/integrations/google-calendar';
 import { syncCalendar, updateCalendarMission, useCalendar } from '@/integrations/use-calendar';
-import { FocusStar, QuickAddPanel, RoutinesPanel, sortTodos, TodoDetails, todoMeta, UpcomingPanel } from '@/todo/components';
+import { FocusStar, RoutinesPanel, sortTodos, TodoDetails, todoMeta, UpcomingPanel } from '@/todo/components';
 import { routineStreak } from '@/todo/recurrence';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
@@ -728,8 +728,6 @@ export default function MissionsScreen() {
         ))}
         <AddHustle />
       </Panel>
-
-      <QuickAddPanel />
 
       <RoutinesPanel />
 

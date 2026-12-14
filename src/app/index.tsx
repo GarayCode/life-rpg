@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 
 import { DAILY_GOAL_XP } from '@/data/daily';
 import { useGame } from '@/data/store';
+import { QuickAddPanel } from '@/todo/components';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Card, CardTitle, ITEM_TITLE, Panel, Screen, SECTION_GAP, SectionIntro, T } from '@/hud/ui';
@@ -20,6 +21,8 @@ export default function HudScreen() {
 
   return (
     <Screen gap={SECTION_GAP}>
+      <QuickAddPanel />
+
       <Panel title="Rank">
         <Card>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}>
