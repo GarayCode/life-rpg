@@ -126,8 +126,8 @@ export default function MapScreen() {
             {me
               ? 'Starting from your current location. '
               : home
-                ? 'Starting from home. Tap "Show my location" to start from where you are. '
-                : 'Tap "Show my location", or add your home on the Account tab, to plan from a starting point. '}
+                ? 'Starting from home. Tap "Show My Location" to start from where you are. '
+                : 'Tap "Show My Location", or add your home on the Account tab, to plan from a starting point. '}
             Appointments keep their times; flexible stops go where they add the least driving. Drive times use typical road speeds, not live
             traffic.
           </SectionIntro>
