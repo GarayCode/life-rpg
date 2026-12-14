@@ -242,23 +242,6 @@ export function QuickAddPanel() {
   );
 }
 
-/** Today's Top 3: the missions you starred. */
-export function FocusPanel({ renderRow }: { renderRow: (m: Mission) => React.ReactNode }) {
-  const { state, today } = useGame();
-  const picks = sortTodos(state.missions.filter((m) => m.acceptedOn === today && m.focus));
-  return (
-    <Panel title="Top 3 today">
-      {picks.length === 0 ? (
-        <T muted size={13}>
-          Tap ☆ on up to {MAX_FOCUS} missions to make them today's focus.
-        </T>
-      ) : (
-        picks.map((m) => <View key={m.id}>{renderRow(m)}</View>)
-      )}
-    </Panel>
-  );
-}
-
 const RULES: { label: string; rule: Recurrence }[] = [
   { label: 'Daily', rule: { kind: 'daily' } },
   { label: 'Weekdays', rule: { kind: 'weekdays' } },
