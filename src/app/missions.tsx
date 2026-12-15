@@ -593,6 +593,7 @@ export default function MissionsScreen() {
     <Screen gap={SECTION_GAP}>
       <Panel
         title="TODAY'S MISSIONS"
+        bare
         leading={<Image source={AVATAR} style={AVATAR_STYLE} accessibilityLabel="Your avatar" />}
         subtitle={<SectionSubtitle>{todayLabel}</SectionSubtitle>}>
         <Text style={{ color: HUD.text, ...TYPE.label, fontWeight: '500' }}>
