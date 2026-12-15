@@ -8,6 +8,7 @@ import { StatIcon } from '@/hud/stat-icon';
 import { Button, Field, Panel, T, styles } from '@/hud/ui';
 
 import { formatDay, formatHM, parseQuickAdd } from './quick-add';
+import { FormModal } from './form-modal';
 import { describeRule, routineStreak, streakBonus, WEEKDAY_SHORT } from './recurrence';
 import { speechSupported, startDictation } from './speech';
 import { reminderPermission, requestReminderPermission, type ReminderPermission } from './reminders';
@@ -426,7 +427,12 @@ export function RoutinesPanel() {
           </View>
         );
       })}
-      {adding ? <NewRoutineForm onDone={() => setAdding(false)} /> : <Button label="+ Add Routine" color={HUD.pink} filled width="50%" onPress={() => setAdding(true)} />}
+      <Button label="+ Add Routine" color={HUD.pink} filled width="50%" onPress={() => setAdding(true)} />
+      {adding ? (
+        <FormModal title="New routine" onClose={() => setAdding(false)}>
+          <NewRoutineForm onDone={() => setAdding(false)} />
+        </FormModal>
+      ) : null}
     </Panel>
   );
 }

@@ -9,6 +9,7 @@ import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
 import { formatTime } from '@/integrations/google-calendar';
 import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
 import { FocusStar, RoutinesPanel, sortTodos, TodoDetails, todoMeta } from '@/todo/components';
+import { FormModal } from '@/todo/form-modal';
 import { routineStreak } from '@/todo/recurrence';
 
 const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
@@ -171,7 +172,10 @@ function AddHustle() {
     setOpen(false);
   };
   return (
-    <View style={{ gap: 10, paddingTop: 4 }}>
+    <>
+    <Button label="+ Add Hustle" color={HUD.pink} filled width="50%" onPress={() => setOpen(true)} />
+    <FormModal title="New hustle" onClose={() => setOpen(false)}>
+    <View style={{ gap: 10 }}>
       <Field label="Hustle" placeholder="Meal prep for the week" value={title} onChangeText={setTitle} />
       <Field label="Address or place (optional, shows on Map)" placeholder="123 Main St, Chicago" value={location} onChangeText={setLocation} />
       <View style={styles.row}>
@@ -189,6 +193,8 @@ function AddHustle() {
         <Button small label="Cancel" color={HUD.muted} onPress={() => setOpen(false)} />
       </View>
     </View>
+    </FormModal>
+    </>
   );
 }
 
@@ -240,11 +246,12 @@ function MyStory() {
           ★ {s.title} · finished {s.completedOn}
         </T>
       ))}
+      <Button label="+ Add Mission" color={HUD.pink} filled width="50%" onPress={() => setAdding(true)} />
       {adding ? (
-        <NewStoryForm onDone={() => setAdding(false)} />
-      ) : (
-        <Button label="+ Add Mission" color={HUD.pink} filled width="50%" onPress={() => setAdding(true)} />
-      )}
+        <FormModal title="New story" onClose={() => setAdding(false)}>
+          <NewStoryForm onDone={() => setAdding(false)} />
+        </FormModal>
+      ) : null}
     </Panel>
   );
 }
