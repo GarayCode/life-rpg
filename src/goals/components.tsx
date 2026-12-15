@@ -2,6 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { ConfirmModal } from '@/hud/confirm-modal';
+import { EditModal } from '@/hud/edit-modal';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Card, CardTitle, Field, Panel, SectionIntro, T, TextAction } from '@/hud/ui';
@@ -67,9 +68,9 @@ function Label({ children }: { children: string }) {
   );
 }
 
-/** Small "+ Add" button that opens a form in place. */
-function AddToggle({ label, open, onPress }: { label: string; open: boolean; onPress: () => void }) {
-  return open ? null : <Button label={label} color={HUD.pink} filled width="50%" onPress={onPress} />;
+/** "+ Add" button that opens its form in an in-app pop-up. */
+function AddButton({ label, onPress }: { label: string; onPress: () => void }) {
+  return <Button label={label} color={HUD.pink} filled width="50%" onPress={onPress} />;
 }
 
 // ─── Goals ──────────────────────────────────────────────────────────────────
@@ -90,7 +91,8 @@ export function GoalsPanel() {
       {[...open, ...done].map((goal) => (
         <GoalCard key={goal.id} id={goal.id} onRemove={() => setRemoving(goal.id)} />
       ))}
-      {adding ? <NewGoalForm onDone={() => setAdding(false)} /> : <AddToggle label="+ Add Goal" open={adding} onPress={() => setAdding(true)} />}
+      <AddButton label="+ Add Goal" onPress={() => setAdding(true)} />
+      {adding ? <NewGoalForm onDone={() => setAdding(false)} /> : null}
       <ConfirmModal
         visible={removing !== null}
         title="Remove goal?"
@@ -176,9 +178,13 @@ function NewGoalForm({ onDone }: { onDone: () => void }) {
   const t = num(target);
   const dateOk = !deadline.trim() || (isDate(deadline.trim()) && deadline.trim() > g.today);
   const ok = title.trim() && s !== undefined && t !== undefined && s !== t && dateOk;
+  const save = () => {
+    if (!ok) return;
+    g.addGoal({ title, stat, unit, start: s!, target: t!, deadline: deadline.trim() || undefined, makeStory: story === 'yes', routine: routine === 'none' ? undefined : routine });
+    onDone();
+  };
   return (
-    <Card gap={10}>
-      <CardTitle>New goal</CardTitle>
+    <EditModal visible title="New goal" onSave={save} onCancel={onDone} saveDisabled={!ok}>
       <Field label="Goal" placeholder="Lose 10 lb" value={title} onChangeText={setTitle} />
       <Label>Stat</Label>
       <Chips options={STAT_OPTIONS} value={stat} onChange={setStat} />
@@ -208,20 +214,7 @@ function NewGoalForm({ onDone }: { onDone: () => void }) {
         value={routine}
         onChange={setRoutine}
       />
-      <Row>
-        <Button
-          label="Save Goal"
-          color={ok ? HUD.pink : HUD.panelEdge}
-          filled
-          onPress={() => {
-            if (!ok) return;
-            g.addGoal({ title, stat, unit, start: s!, target: t!, deadline: deadline.trim() || undefined, makeStory: story === 'yes', routine: routine === 'none' ? undefined : routine });
-            onDone();
-          }}
-        />
-        <Button label="Cancel" plain color={HUD.muted} onPress={onDone} />
-      </Row>
-    </Card>
+    </EditModal>
   );
 }
 
@@ -241,7 +234,8 @@ export function HabitsPanel() {
       {g.habits.map((h) => (
         <HabitCard key={h.id} id={h.id} />
       ))}
-      {adding ? <NewHabitForm onDone={() => setAdding(false)} /> : <AddToggle label="+ Add Habit" open={adding} onPress={() => setAdding(true)} />}
+      <AddButton label="+ Add Habit" onPress={() => setAdding(true)} />
+      {adding ? <NewHabitForm onDone={() => setAdding(false)} /> : null}
     </Panel>
   );
 }
@@ -325,9 +319,14 @@ function NewHabitForm({ onDone }: { onDone: () => void }) {
   const [target, setTarget] = useState('');
   const info = METRICS[metric];
   const custom = metric === 'custom';
+  const ok = !custom || !!title.trim();
+  const save = () => {
+    if (!ok) return;
+    g.addHabit(custom ? { metric, title, stat } : { metric, target: num(target) });
+    onDone();
+  };
   return (
-    <Card gap={10}>
-      <CardTitle>New habit</CardTitle>
+    <EditModal visible title="New habit" onSave={save} onCancel={onDone} saveDisabled={!ok}>
       <Chips options={METRIC_OPTIONS} value={metric} onChange={setMetric} />
       {custom ? (
         <>
@@ -344,20 +343,7 @@ function NewHabitForm({ onDone }: { onDone: () => void }) {
           keyboardType="decimal-pad"
         />
       )}
-      <Row>
-        <Button
-          label="Save Habit"
-          color={!custom || title.trim() ? HUD.pink : HUD.panelEdge}
-          filled
-          onPress={() => {
-            if (custom && !title.trim()) return;
-            g.addHabit(custom ? { metric, title, stat } : { metric, target: num(target) });
-            onDone();
-          }}
-        />
-        <Button label="Cancel" plain color={HUD.muted} onPress={onDone} />
-      </Row>
-    </Card>
+    </EditModal>
   );
 }
 
@@ -398,7 +384,8 @@ export function FinancePanel() {
           </View>
         </Card>
       ))}
-      {addingBudget ? <NewBudgetForm onDone={() => setAddingBudget(false)} /> : <AddToggle label="+ Add Budget" open={false} onPress={() => setAddingBudget(true)} />}
+      <AddButton label="+ Add Budget" onPress={() => setAddingBudget(true)} />
+      {addingBudget ? <NewBudgetForm onDone={() => setAddingBudget(false)} /> : null}
 
       <CardTitle color={HUD.header}>Log spending</CardTitle>
       <Card gap={10} noAccent>
@@ -445,7 +432,8 @@ export function FinancePanel() {
       {g.savings.map((s) => (
         <SavingsCard key={s.id} id={s.id} />
       ))}
-      {addingSavings ? <NewSavingsForm onDone={() => setAddingSavings(false)} /> : <AddToggle label="+ Add Savings Goal" open={false} onPress={() => setAddingSavings(true)} />}
+      <AddButton label="+ Add Savings Goal" onPress={() => setAddingSavings(true)} />
+      {addingSavings ? <NewSavingsForm onDone={() => setAddingSavings(false)} /> : null}
     </Panel>
   );
 }
@@ -454,27 +442,22 @@ function NewBudgetForm({ onDone }: { onDone: () => void }) {
   const g = useGoals();
   const [category, setCategory] = useState('');
   const [limit, setLimit] = useState('');
+  const n = num(limit);
+  const ok = !!category.trim() && n !== undefined && n > 0;
   return (
-    <Card gap={10}>
-      <Row>
-        <Field label="Category" placeholder="Food" value={category} onChangeText={setCategory} />
-        <Field label="Monthly limit ($)" placeholder="400" value={limit} onChangeText={setLimit} keyboardType="decimal-pad" />
-      </Row>
-      <Row>
-        <Button
-          small
-          label="Save Budget"
-          color={HUD.pink}
-          filled
-          onPress={() => {
-            const n = num(limit);
-            if (n !== undefined) g.saveBudget(category, n);
-            onDone();
-          }}
-        />
-        <Button small label="Cancel" plain color={HUD.muted} onPress={onDone} />
-      </Row>
-    </Card>
+    <EditModal
+      visible
+      title="New budget"
+      saveDisabled={!ok}
+      onCancel={onDone}
+      onSave={() => {
+        if (!ok) return;
+        g.saveBudget(category, n!);
+        onDone();
+      }}>
+      <Field label="Category" placeholder="Food" value={category} onChangeText={setCategory} />
+      <Field label="Monthly limit ($)" placeholder="400" value={limit} onChangeText={setLimit} keyboardType="decimal-pad" />
+    </EditModal>
   );
 }
 
@@ -521,27 +504,22 @@ function NewSavingsForm({ onDone }: { onDone: () => void }) {
   const g = useGoals();
   const [name, setName] = useState('');
   const [target, setTarget] = useState('');
+  const n = num(target);
+  const ok = !!name.trim() && n !== undefined && n > 0;
   return (
-    <Card gap={10}>
-      <Row>
-        <Field label="Saving for" placeholder="Emergency fund" value={name} onChangeText={setName} />
-        <Field label="Target ($)" placeholder="2000" value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
-      </Row>
-      <Row>
-        <Button
-          small
-          label="Save"
-          color={HUD.pink}
-          filled
-          onPress={() => {
-            const n = num(target);
-            if (n !== undefined) g.addSavingsGoal(name, n);
-            onDone();
-          }}
-        />
-        <Button small label="Cancel" plain color={HUD.muted} onPress={onDone} />
-      </Row>
-    </Card>
+    <EditModal
+      visible
+      title="New savings goal"
+      saveDisabled={!ok}
+      onCancel={onDone}
+      onSave={() => {
+        if (!ok) return;
+        g.addSavingsGoal(name, n!);
+        onDone();
+      }}>
+      <Field label="Saving for" placeholder="Emergency fund" value={name} onChangeText={setName} />
+      <Field label="Target ($)" placeholder="2000" value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
+    </EditModal>
   );
 }
 
