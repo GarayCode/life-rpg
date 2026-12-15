@@ -9,6 +9,7 @@ import { ThemedView } from './themed-view';
 const ITEMS = [
   { href: '/', label: 'HUD' },
   { href: '/missions', label: 'Missions' },
+  { href: '/goals', label: 'Goals' },
   { href: '/map', label: 'Map' },
   { href: '/account', label: 'Profile' },
 ] as const;

@@ -12,6 +12,7 @@ export default function AppTabs() {
       <TabList style={{ display: 'none' }}>
         <TabTrigger name="home" href="/" />
         <TabTrigger name="missions" href="/missions" />
+        <TabTrigger name="goals" href="/goals" />
         <TabTrigger name="map" href="/map" />
         <TabTrigger name="account" href="/account" />
       </TabList>
