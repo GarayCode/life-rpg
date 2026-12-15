@@ -394,7 +394,7 @@ function NewRoutineForm({ onDone }: { onDone: () => void }) {
       {rule.kind === 'interval' ? <Field label="Every how many days" keyboardType="number-pad" value={every} onChangeText={setEvery} /> : null}
       <Field label="Time (optional, reminds 15 min before)" placeholder="7am" value={time} onChangeText={setTime} />
       <View style={styles.row}>
-        <Button small label="Add routine" color={HUD.pink} onPress={save} />
+        <Button small label="Add routine" color={HUD.pink} filled onPress={save} />
         <Button small label="Cancel" color={HUD.muted} onPress={onDone} />
       </View>
     </View>
