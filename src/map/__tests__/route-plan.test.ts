@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { googleMapsRoute } from '../osrm';
+import { googleMapsRoute } from '../routes';
 import { planDay, type Matrix } from '../route-plan';
 
 const T = (h: number, m = 0) => Date.UTC(2026, 11, 7, h, m);

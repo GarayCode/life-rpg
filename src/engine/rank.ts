@@ -28,3 +28,23 @@ export function weeklyStatBonus(previous: Record<string, number | null>, current
   }
   return gained * XP_PER_STAT_POINT_GAINED;
 }
+
+/** Original rank titles, one per level; past the list the last title gets a tier number. */
+export const RANK_TITLES = [
+  'New in Town',
+  'Hustler',
+  'Runner',
+  'Operator',
+  'Fixer',
+  'Shot Caller',
+  'Boss',
+  'Mogul',
+  'Kingpin',
+  'Legend',
+] as const;
+
+export function rankTitle(level: number): string {
+  const i = Math.max(1, Math.floor(level)) - 1;
+  if (i < RANK_TITLES.length) return RANK_TITLES[i];
+  return `${RANK_TITLES[RANK_TITLES.length - 1]} ${i - RANK_TITLES.length + 2}`;
+}

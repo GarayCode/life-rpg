@@ -3,37 +3,34 @@ import { describe, expect, it, vi } from 'vitest';
 import { INITIAL_STATE, reducer } from '@/data/state';
 import { HUSTLES } from '@/game/missions';
 
-import { candidates, createGeocoder, isPlace } from '../geocode';
+import { candidates, createGeocoder, isPlace, shortAddress, venueFromText } from '../geocode';
 import { directionsUrl, mapItems } from '../items';
-import { CITY, nightCity } from '../style';
+import { CITY, NIGHT_CITY } from '../style';
 
 const D = '2026-12-07';
 
-function fakeDeps(hits: Record<string, { lat: string; lon: string }[]>) {
+function fakeDeps(hits: Record<string, { lat: number; lng: number }>) {
   const store: Record<string, string> = {};
   let t = 0;
-  const fetch = vi.fn(async (url: string) => {
-    const q = new URL(url).searchParams.get('q') as string;
-    return { ok: true, json: async () => hits[q] ?? [] } as Response;
-  });
+  const search = vi.fn(async (q: string) => hits[q] ?? null);
   return {
-    fetch: fetch as unknown as typeof globalThis.fetch,
+    search,
     storage: { getItem: (k: string) => store[k] ?? null, setItem: (k: string, v: string) => void (store[k] = v) },
     now: () => t,
     sleep: async (ms: number) => void (t += ms),
-    calls: fetch,
+    calls: search,
     clock: () => t,
   };
 }
 
 describe('geocoder', () => {
-  it('caches results, including misses, and spaces requests 1.1 s apart', async () => {
-    const deps = fakeDeps({ 'Wrigley Field, Chicago': [{ lat: '41.948', lon: '-87.655' }] });
+  it('caches results, including misses, and spaces requests apart', async () => {
+    const deps = fakeDeps({ 'Wrigley Field, Chicago': { lat: 41.948, lng: -87.655 } });
     const g = createGeocoder(deps);
     const [a, b] = await Promise.all([g.geocode('Wrigley Field, Chicago'), g.geocode('Nowhere Land 999')]);
     expect(a).toEqual({ lat: 41.948, lng: -87.655 });
     expect(b).toBeNull();
-    expect(deps.clock()).toBeGreaterThanOrEqual(1100);
+    expect(deps.clock()).toBeGreaterThanOrEqual(200);
     await g.geocode('  wrigley field,   CHICAGO ');
     await g.geocode('Nowhere Land 999');
     expect(deps.calls).toHaveBeenCalledTimes(2);
@@ -70,28 +67,22 @@ describe('mapItems', () => {
   });
 });
 
-describe('nightCity', () => {
-  it('recolours layers and drops points of interest', () => {
-    const out = nightCity({
-      layers: [
-        { id: 'background', type: 'background', paint: { 'background-color': '#fff' } },
-        { id: 'water', type: 'fill', 'source-layer': 'water', paint: {} },
-        { id: 'highway_motorway', type: 'line', paint: {} },
-        { id: 'poi_label', type: 'symbol' },
-      ],
-    });
-    expect(out.layers.map((l) => l.id)).toEqual(['background', 'water', 'highway_motorway']);
-    expect(out.layers[0].paint?.['background-color']).toBe(CITY.land);
-    expect(out.layers[1].paint?.['fill-color']).toBe(CITY.water);
-    expect(out.layers[2].paint?.['line-color']).toBe(CITY.highway);
+describe('NIGHT_CITY', () => {
+  it('paints Google Maps in the night city colours and hides business icons', () => {
+    const colorOf = (featureType: string | undefined, elementType: string) =>
+      NIGHT_CITY.find((r) => r.featureType === featureType && r.elementType === elementType)?.stylers[0].color;
+    expect(colorOf(undefined, 'geometry')).toBe(CITY.land);
+    expect(colorOf('water', 'geometry')).toBe(CITY.water);
+    expect(colorOf('road.highway', 'geometry')).toBe(CITY.highway);
+    expect(NIGHT_CITY.find((r) => r.featureType === 'poi' && !r.elementType)?.stylers).toEqual([{ visibility: 'off' }]);
   });
 });
 
 describe('candidates', () => {
   it('peels a venue name, country and postcode off a calendar location', () => {
     expect(candidates("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toEqual([
-      "Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA",
       '60 E Grand Ave, Chicago, IL 60611, USA',
+      "Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA",
       '60 E Grand Ave, Chicago, IL',
       "Joe's Steakhouse, Chicago, IL",
     ]);
@@ -107,10 +98,27 @@ describe('candidates', () => {
   it('tries venue + city when there is no street number', () => {
     expect(candidates('Girl & the Goat, Chicago, IL, USA')).toEqual(['Girl & the Goat, Chicago, IL, USA', 'Girl & the Goat, Chicago, IL']);
   });
-  it('falls back through candidates until one hits', async () => {
-    const deps = fakeDeps({ '60 E Grand Ave, Chicago, IL 60611, USA': [{ lat: '41.89', lon: '-87.62' }] });
+  it('tries the street address before the business name, then falls back', async () => {
+    const deps = fakeDeps({
+      '10 S Dearborn St, Chicago, IL': { lat: 41.881, lng: -87.629 },
+      'Chase Bank, 10 S Dearborn St, Chicago, IL': { lat: 41.893, lng: -87.629 },
+    });
     const g = createGeocoder(deps);
-    expect(await g.geocode("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toEqual({ lat: 41.89, lng: -87.62 });
+    expect(await g.geocode('Chase Bank, 10 S Dearborn St, Chicago, IL')).toEqual({ lat: 41.881, lng: -87.629 });
+    expect(deps.calls).toHaveBeenCalledTimes(1);
+    const miss = fakeDeps({ "Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA": { lat: 41.89, lng: -87.62 } });
+    expect(await createGeocoder(miss).geocode("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toEqual({ lat: 41.89, lng: -87.62 });
+    expect(miss.calls).toHaveBeenCalledTimes(2);
+  });
+  it('refreshes saved coordinates after 30 days', async () => {
+    const deps = fakeDeps({ 'Wrigley Field, Chicago': { lat: 41.948, lng: -87.655 } });
+    const g = createGeocoder(deps);
+    await g.geocode('Wrigley Field, Chicago');
+    await deps.sleep(29 * 86_400_000);
+    await g.geocode('Wrigley Field, Chicago');
+    expect(deps.calls).toHaveBeenCalledTimes(1);
+    await deps.sleep(2 * 86_400_000);
+    expect(await g.geocode('Wrigley Field, Chicago')).toEqual({ lat: 41.948, lng: -87.655 });
     expect(deps.calls).toHaveBeenCalledTimes(2);
   });
   it('retries a miss after a day', async () => {
@@ -123,5 +131,21 @@ describe('candidates', () => {
     await deps.sleep(86_400_001);
     await g.geocode('Somewhere odd');
     expect(deps.calls.mock.calls.length).toBeGreaterThan(n);
+  });
+});
+
+describe('place names', () => {
+  it('reads the venue from the location text', () => {
+    expect(venueFromText("Joe's Steakhouse, 60 E Grand Ave, Chicago, IL 60611, USA")).toBe("Joe's Steakhouse");
+    expect(venueFromText('Wrigley Field, Chicago')).toBe('Wrigley Field');
+    expect(venueFromText('700 Old Hickory Blvd #204, Brentwood, TN 37027')).toBeUndefined();
+    expect(shortAddress('700 Old Hickory Blvd #204, Brentwood, TN 37027')).toBe('700 Old Hickory Blvd');
+  });
+  it('labels a pin with the venue, else the street address, without a lookup', async () => {
+    const deps = fakeDeps({});
+    const g = createGeocoder(deps);
+    expect(await g.placeName("Joe's Steakhouse, 60 E Grand Ave, Chicago")).toBe("Joe's Steakhouse");
+    expect(await g.placeName('700 Old Hickory Blvd #204, Brentwood, TN')).toBe('700 Old Hickory Blvd');
+    expect(deps.calls).not.toHaveBeenCalled();
   });
 });

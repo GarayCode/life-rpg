@@ -98,7 +98,7 @@ export function TodoDetails({ m }: { m: Mission }) {
     setSub('');
   };
   return (
-    <View style={{ gap: 8, paddingLeft: 34, paddingBottom: 8 }}>
+    <View style={{ gap: 8, paddingTop: 10 }}>
       <View style={styles.row}>
         {(['high', 'med', 'low'] as Priority[]).map((p) => (
           <Chip

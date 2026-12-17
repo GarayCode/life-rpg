@@ -4,13 +4,14 @@ import { createContext, useContext, useEffect, useMemo, useReducer, useRef, useS
 import { startAutoSync } from '@/integrations/use-calendar';
 import { syncReminders } from '@/todo/reminders';
 
+import { computeDaily, type DailyStats } from './daily';
 import { localToday } from './dates';
 import { INITIAL_STATE, reducer, rollover, type Action, type GameState } from './state';
 import { computeStats, type Stats } from './stats';
 
 const STORAGE_KEY = 'life-rpg/state/v1';
 
-type Store = { state: GameState; stats: Stats; today: string; dispatch: Dispatch<Action> };
+type Store = { state: GameState; stats: Stats; daily: DailyStats; today: string; dispatch: Dispatch<Action> };
 
 const StoreContext = createContext<Store | null>(null);
 
@@ -18,7 +19,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const [state, dispatch] = useReducer(reducer, INITIAL_STATE);
   const ready = useRef(false);
   const [hydrated, setHydrated] = useState(false);
-  const today = localToday();
+  const [today, setToday] = useState(localToday);
+
+  // Roll the day over at local midnight: daily stats reset, and the reload below expires yesterday's missions.
+  useEffect(() => {
+    const now = new Date();
+    const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+    const t = setTimeout(() => setToday(localToday()), midnight.getTime() - now.getTime() + 1000);
+    return () => clearTimeout(t);
+  }, [today]);
 
   useEffect(() => {
     AsyncStorage.getItem(STORAGE_KEY)
@@ -50,7 +59,8 @@ export function GameProvider({ children }: { children: ReactNode }) {
   useEffect(() => (hydrated ? startAutoSync(dispatch) : undefined), [hydrated]);
 
   const stats = useMemo(() => computeStats(state, today), [state, today]);
-  const value = useMemo(() => ({ state, stats, today, dispatch }), [state, stats, today]);
+  const daily = useMemo(() => computeDaily(state, today), [state, today]);
+  const value = useMemo(() => ({ state, stats, daily, today, dispatch }), [state, stats, daily, today]);
   return <StoreContext.Provider value={value}>{children}</StoreContext.Provider>;
 }
 

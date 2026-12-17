@@ -19,7 +19,7 @@ type GoogleGlobal = { accounts: { oauth2: GoogleOAuth2 } };
 let loading: Promise<GoogleGlobal> | null = null;
 
 function loadGis(): Promise<GoogleGlobal> {
-  const existing = (globalThis as { google?: GoogleGlobal }).google;
+  const existing = (globalThis as unknown as { google?: GoogleGlobal }).google;
   if (existing?.accounts?.oauth2) return Promise.resolve(existing);
   if (!loading) {
     loading = new Promise((resolve, reject) => {
@@ -38,7 +38,7 @@ function loadGis(): Promise<GoogleGlobal> {
 }
 
 /**
- * Gets a read-only calendar token. `interactive` shows Google's consent popup; otherwise it tries a
+ * Gets a calendar token (read and edit events). `interactive` shows Google's consent popup; otherwise it tries a
  * silent refresh, which only works after the user has granted access once in this browser.
  */
 export async function requestCalendarToken(clientId: string, interactive: boolean): Promise<{ token: string; expiresAt: number }> {
@@ -58,5 +58,5 @@ export async function requestCalendarToken(clientId: string, interactive: boolea
 }
 
 export function revokeCalendarToken(token: string) {
-  (globalThis as { google?: GoogleGlobal }).google?.accounts.oauth2.revoke(token);
+  (globalThis as unknown as { google?: GoogleGlobal }).google?.accounts.oauth2.revoke(token);
 }
