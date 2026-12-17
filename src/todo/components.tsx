@@ -4,6 +4,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useGame } from '@/data/store';
 import { MAX_FOCUS, type Mission, type Priority, type Recurrence } from '@/game/missions';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
+import { PopupActions, StatSelect } from '@/hud/popup';
 import { StatIcon } from '@/hud/stat-icon';
 import { Button, Field, Panel, T, styles } from '@/hud/ui';
 
@@ -13,7 +14,6 @@ import { describeRule, routineStreak, streakBonus, WEEKDAY_SHORT } from './recur
 import { speechSupported, startDictation } from './speech';
 import { reminderPermission, requestReminderPermission, type ReminderPermission } from './reminders';
 
-const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
 export const PRIORITY_LABEL: Record<Priority, string> = { high: 'High', med: 'Medium', low: 'Low' };
 export const PRIORITY_COLOR: Record<Priority, string> = { high: HUD.health, med: HUD.xp, low: HUD.skills };
@@ -368,11 +368,7 @@ function NewRoutineForm({ onDone }: { onDone: () => void }) {
   return (
     <View style={{ gap: 10 }}>
       <Field label="Routine" placeholder="Walk 8,000 steps" value={title} onChangeText={setTitle} />
-      <View style={styles.row}>
-        {STAT_KEYS.map((k) => (
-          <Chip key={k} label={STAT_LABELS[k]} on={stat === k} color={HUD[k]} onPress={() => setStat(k)} />
-        ))}
-      </View>
+      <StatSelect value={stat} onChange={setStat} />
       <View style={styles.row}>
         {RULES.map((r) => (
           <Chip key={r.label} label={r.label} on={rule.kind === r.rule.kind} color={HUD.xp} onPress={() => setRule(r.rule)} />
@@ -393,10 +389,7 @@ function NewRoutineForm({ onDone }: { onDone: () => void }) {
       ) : null}
       {rule.kind === 'interval' ? <Field label="Every how many days" keyboardType="number-pad" value={every} onChangeText={setEvery} /> : null}
       <Field label="Time (optional, reminds 15 min before)" placeholder="7am" value={time} onChangeText={setTime} />
-      <View style={styles.row}>
-        <Button small label="Add routine" color={HUD.pink} filled onPress={save} />
-        <Button small label="Cancel" color={HUD.muted} onPress={onDone} />
-      </View>
+      <PopupActions confirmLabel="Add" onConfirm={save} onCancel={onDone} disabled={!title.trim()} />
     </View>
   );
 }

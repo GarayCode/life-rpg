@@ -4,12 +4,12 @@ import { Pressable, Text, View } from 'react-native';
 import { ConfirmModal } from '@/hud/confirm-modal';
 import { EditModal } from '@/hud/edit-modal';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
+import { StatSelect } from '@/hud/popup';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Card, CardTitle, Field, Panel, SectionIntro, T, TextAction } from '@/hud/ui';
 
 import {
   METRICS,
-  STAT_KEYS,
   budgetStatus,
   buildReview,
   currentValue,
@@ -45,8 +45,8 @@ function Chips<K extends string>({ options, value, onChange }: { options: { key:
             accessibilityRole="button"
             accessibilityState={{ selected: on }}
             onPress={() => onChange(o.key)}
-            style={{ borderWidth: 1, borderColor: on ? HUD.pink : HUD.panelEdge, backgroundColor: on ? HUD.pink : 'transparent', borderRadius: 16, paddingVertical: 6, paddingHorizontal: 12 }}>
-            <Text style={{ color: on ? '#FFFFFF' : HUD.muted, fontSize: 13, fontWeight: '700' }}>{o.label}</Text>
+            style={{ borderWidth: 1.5, borderColor: on ? HUD.pink : HUD.panelEdge, backgroundColor: on ? HUD.pink : 'transparent', borderRadius: 8, minHeight: 38, justifyContent: 'center', paddingHorizontal: 12 }}>
+            <Text style={{ color: on ? '#FFFFFF' : HUD.muted, fontSize: 14, fontWeight: '700', letterSpacing: 0.5 }}>{o.label}</Text>
           </Pressable>
         );
       })}
@@ -54,7 +54,6 @@ function Chips<K extends string>({ options, value, onChange }: { options: { key:
   );
 }
 
-const STAT_OPTIONS = STAT_KEYS.map((k) => ({ key: k, label: STAT_LABELS[k] }));
 
 function Row({ children }: { children: ReactNode }) {
   return <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, alignItems: 'flex-end' }}>{children}</View>;
@@ -186,8 +185,7 @@ function NewGoalForm({ onDone }: { onDone: () => void }) {
   return (
     <EditModal visible title="New goal" onSave={save} onCancel={onDone} saveDisabled={!ok}>
       <Field label="Goal" placeholder="Lose 10 lb" value={title} onChangeText={setTitle} />
-      <Label>Stat</Label>
-      <Chips options={STAT_OPTIONS} value={stat} onChange={setStat} />
+      <StatSelect value={stat} onChange={setStat} />
       <Row>
         <Field label="Start" placeholder="185" value={start} onChangeText={setStart} keyboardType="decimal-pad" />
         <Field label="Target" placeholder="175" value={target} onChangeText={setTarget} keyboardType="decimal-pad" />
@@ -331,8 +329,7 @@ function NewHabitForm({ onDone }: { onDone: () => void }) {
       {custom ? (
         <>
           <Field label="Habit" placeholder="Read 20 pages" value={title} onChangeText={setTitle} />
-          <Label>Stat</Label>
-          <Chips options={STAT_OPTIONS} value={stat} onChange={setStat} />
+          <StatSelect value={stat} onChange={setStat} />
         </>
       ) : (
         <Field

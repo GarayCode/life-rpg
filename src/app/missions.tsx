@@ -13,6 +13,7 @@ import { useCelebrate } from '@/hud/celebrate';
 import { ConfirmModal } from '@/hud/confirm-modal';
 import { EditModal } from '@/hud/edit-modal';
 import { moveTo, ReorderList } from '@/hud/reorder-list';
+import { PopupActions, StatSelect } from '@/hud/popup';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, ENTRY_CARD, Field, ITEM_TITLE, Panel, Screen, SECTION_GAP, SECTION_INTRO_GAP, SectionIntro, SectionSubtitle, T, TextAction, styles } from '@/hud/ui';
 import { TAP_TARGET, TYPE } from '@/hud/type';
@@ -22,7 +23,6 @@ import { FocusStar, RoutinesPanel, sortTodos, TodoDetails, todoMeta } from '@/to
 import { FormModal } from '@/todo/form-modal';
 import { routineStreak } from '@/todo/recurrence';
 
-const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const AVATAR = require('@/assets/images/avatar.jpg');
@@ -182,13 +182,7 @@ function CalendarHustles() {
 }
 
 function StatPicker({ value, onChange }: { value: StatKey; onChange: (k: StatKey) => void }) {
-  return (
-    <View style={styles.row}>
-      {STAT_KEYS.map((k) => (
-        <Button key={k} small label={STAT_LABELS[k]} color={value === k ? HUD[k] : HUD.muted} onPress={() => onChange(k)} />
-      ))}
-    </View>
-  );
+  return <StatSelect value={value} onChange={onChange} />;
 }
 
 /** Edit a Google Calendar appointment: title, start and end time (today), and place. Saves to Google Calendar. */
@@ -451,11 +445,7 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
   return (
     <View style={{ gap: 10 }}>
       <Field label="Goal" placeholder="Get out of credit card debt" value={title} onChangeText={setTitle} />
-      <View style={styles.row}>
-        {STAT_KEYS.map((k) => (
-          <Button key={k} small label={STAT_LABELS[k]} color={stat === k ? HUD[k] : HUD.muted} onPress={() => setStat(k)} />
-        ))}
-      </View>
+      <StatSelect value={stat} onChange={setStat} />
       <View style={{ gap: 4 }}>
         <View style={styles.row}>
           <Button small label={suggesting ? 'Thinking…' : '✦ Suggest chapters'} color={title.trim() ? HUD.pink : HUD.muted} onPress={suggest} />
@@ -504,11 +494,13 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
           Press and hold a chapter to drag it into a new order.
         </T>
       ) : null}
-      <View style={styles.row}>
-        <Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, ''])} />
-        <Button small label="Start mission" color={HUD[stat]} onPress={save} />
-        <Button small label="Cancel" color={HUD.muted} onPress={onDone} />
-      </View>
+      <PopupActions
+        leading={<Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, ''])} />}
+        confirmLabel="Start"
+        onConfirm={save}
+        onCancel={onDone}
+        disabled={!title.trim()}
+      />
     </View>
   );
 }
@@ -546,20 +538,13 @@ function AddHustle() {
     <View style={{ gap: 10 }}>
       <Field label="Hustle" placeholder="Meal prep for the week" value={title} onChangeText={setTitle} />
       <Field label="Address or place (optional, shows on Map)" placeholder="123 Main St, Chicago" value={location} onChangeText={setLocation} />
-      <View style={styles.row}>
-        {STAT_KEYS.map((k) => (
-          <Button key={k} small label={STAT_LABELS[k]} color={stat === k ? HUD[k] : HUD.muted} onPress={() => setStat(k)} />
-        ))}
-      </View>
+      <StatSelect value={stat} onChange={setStat} />
       <View style={styles.row}>
         {HUSTLE_SIZES.map((s) => (
           <Button key={s.xp} small label={`${s.label} · ${s.xp} XP`} color={xp === s.xp ? HUD.xp : HUD.muted} onPress={() => setXp(s.xp)} />
         ))}
       </View>
-      <View style={styles.row}>
-        <Button small label="Add hustle" color={HUD.pink} onPress={add} />
-        <Button small label="Cancel" color={HUD.muted} onPress={() => setOpen(false)} />
-      </View>
+      <PopupActions confirmLabel="Add" onConfirm={add} onCancel={() => setOpen(false)} disabled={!title.trim()} />
     </View>
     </FormModal>
     </>
