@@ -668,7 +668,7 @@ function MyStory() {
         }}
       />
       {editingStory ? <EditStoryModal story={editingStory} onClose={() => setEditingId(null)} /> : null}
-      <Button label="+ Add Mission" color={HUD.pink} filled width="50%" onPress={() => setAdding(true)} />
+      <Button label="+ Add Story" color={HUD.pink} filled width="50%" onPress={() => setAdding(true)} />
       {adding ? (
         <FormModal title="New story" onClose={() => setAdding(false)}>
           <NewStoryForm onDone={() => setAdding(false)} />
