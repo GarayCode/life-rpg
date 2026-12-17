@@ -20,10 +20,6 @@ export default function AppTabs() {
         <NativeTabs.Trigger.Label>Missions</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon src={exploreIcon} renderingMode="template" />
       </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="goals">
-        <NativeTabs.Trigger.Label>Goals</NativeTabs.Trigger.Label>
-        <NativeTabs.Trigger.Icon src={exploreIcon} renderingMode="template" />
-      </NativeTabs.Trigger>
       <NativeTabs.Trigger name="map">
         <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon src={exploreIcon} renderingMode="template" />

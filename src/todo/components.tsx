@@ -399,7 +399,7 @@ export function RoutinesPanel() {
   const { state, today, dispatch } = useGame();
   const [adding, setAdding] = useState(false);
   return (
-    <Panel title="Routines">
+    <Panel title="Routines" collapsed={state.routinesCollapsed} onToggle={() => dispatch({ type: 'toggleRoutinesCollapsed' })}>
       <T muted size={13}>
         Missions that come back on a schedule. Each day in a row adds +5 XP (up to +50). Missing a day ends the streak but never hurts
         Reputation.
