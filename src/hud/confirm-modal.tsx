@@ -1,7 +1,6 @@
-import { Modal, Pressable, Text, View } from 'react-native';
-
-import { HEADER_FONT, HUD } from './palette';
-import { Button, T } from './ui';
+import { HUD } from './palette';
+import { Popup, PopupActions } from './popup';
+import { T } from './ui';
 
 /** In-app "are you sure?" pop-up in the HUD style. Same on web and native. */
 export function ConfirmModal({
@@ -22,22 +21,13 @@ export function ConfirmModal({
   onCancel: () => void;
 }) {
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onCancel}>
-      <Pressable
-        onPress={onCancel}
-        style={{ flex: 1, backgroundColor: 'rgba(0,0,0,0.65)', alignItems: 'center', justifyContent: 'center', padding: 24 }}>
-        {/* Inner Pressable swallows taps so only the backdrop cancels. */}
-        <Pressable
-          onPress={() => {}}
-          style={{ width: '100%', maxWidth: 360, backgroundColor: HUD.panel, borderColor: HUD.panelEdge, borderWidth: 1, borderRadius: 12, padding: 18, gap: 12 }}>
-          <Text style={{ color: HUD.header, fontFamily: HEADER_FONT, fontSize: 20, letterSpacing: 1 }}>{title.toUpperCase()}</Text>
-          <T>{message}</T>
-          <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 10, marginTop: 4 }}>
-            <Button small label="Cancel" color={HUD.muted} onPress={onCancel} />
-            <Button small filled label={confirmLabel} color={confirmColor} onPress={onConfirm} />
-          </View>
-        </Pressable>
-      </Pressable>
-    </Modal>
+    <Popup
+      visible={visible}
+      title={title}
+      onClose={onCancel}
+      maxWidth={360}
+      actions={<PopupActions confirmLabel={confirmLabel} confirmColor={confirmColor} onConfirm={onConfirm} onCancel={onCancel} />}>
+      <T>{message}</T>
+    </Popup>
   );
 }

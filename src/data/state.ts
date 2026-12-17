@@ -173,6 +173,8 @@ export function reducer(state: GameState, action: Action): GameState {
       return {
         ...state,
         missions: state.missions.map((m) => (m === target ? { ...m, status: 'completed', earnedXp: xp } : m)),
+        // A finished side job is done for good.
+        ...(target.id.startsWith('side:') ? { sideJobs: state.sideJobs.filter((j) => j.id !== target.id) } : {}),
         totalXp: state.totalXp + xp,
         statXp: { ...state.statXp, [target.stat]: (state.statXp[target.stat] ?? 0) + xp },
       };
@@ -291,7 +293,11 @@ export function reducer(state: GameState, action: Action): GameState {
       return { ...state, sideJobs: [...state.sideJobs, job] };
     }
     case 'removeSideJob':
-      return { ...state, sideJobs: state.sideJobs.filter((j) => j.id !== action.id) };
+      return {
+        ...state,
+        sideJobs: state.sideJobs.filter((j) => j.id !== action.id),
+        missions: state.missions.filter((m) => !(m.id === action.id && m.status === 'active')),
+      };
     case 'editHustle': {
       const edits = { ...state.hustleEdits };
       const title = action.edit?.title.trim();
@@ -409,8 +415,8 @@ function patchMission(state: GameState, date: string, id: string, fn: (m: Missio
   return changed ? { ...state, missions } : state;
 }
 
-/** Your own to-dos (added by hand or by Quick add), the ones that can roll over. */
-export const isCarryable = (m: Mission) => m.id.startsWith('custom:') && !m.optional && !m.recurId;
+/** Your own unfinished to-dos and started side jobs move to the next day instead of lapsing. */
+export const isCarryable = (m: Mission) => !m.recurId && ((m.id.startsWith('custom:') && !m.optional) || m.id.startsWith('side:'));
 
 /**
  * Active missions whose due day has passed: your own to-dos roll over to today when auto-carry is on;

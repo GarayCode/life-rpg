@@ -7,21 +7,22 @@ import { computeStats } from '@/data/stats';
 import { withEdits, type HustleEdit } from '@/data/state';
 import { useGame } from '@/data/store';
 import { currentMotivation } from '@/game/motivation';
-import { dailyBoard, HUSTLES, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate, type Story } from '@/game/missions';
+import { dailyBoard, HUSTLES, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate, type Story } from '@/game/missions';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { useCelebrate } from '@/hud/celebrate';
 import { ConfirmModal } from '@/hud/confirm-modal';
 import { EditModal } from '@/hud/edit-modal';
 import { moveTo, ReorderList } from '@/hud/reorder-list';
+import { PopupActions, StatSelect } from '@/hud/popup';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, ENTRY_CARD, Field, ITEM_TITLE, Panel, Screen, SECTION_GAP, SECTION_INTRO_GAP, SectionIntro, SectionSubtitle, T, TextAction, styles } from '@/hud/ui';
 import { TAP_TARGET, TYPE } from '@/hud/type';
 import { formatTime, timeOnDate } from '@/integrations/google-calendar';
 import { syncCalendar, updateCalendarMission, useCalendar } from '@/integrations/use-calendar';
 import { FocusStar, RoutinesPanel, sortTodos, TodoDetails, todoMeta } from '@/todo/components';
+import { FormModal } from '@/todo/form-modal';
 import { routineStreak } from '@/todo/recurrence';
 
-const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const AVATAR = require('@/assets/images/avatar.jpg');
@@ -181,13 +182,7 @@ function CalendarHustles() {
 }
 
 function StatPicker({ value, onChange }: { value: StatKey; onChange: (k: StatKey) => void }) {
-  return (
-    <View style={styles.row}>
-      {STAT_KEYS.map((k) => (
-        <Button key={k} small label={STAT_LABELS[k]} color={value === k ? HUD[k] : HUD.muted} onPress={() => onChange(k)} />
-      ))}
-    </View>
-  );
+  return <StatSelect value={value} onChange={onChange} />;
 }
 
 /** Edit a Google Calendar appointment: title, start and end time (today), and place. Saves to Google Calendar. */
@@ -450,11 +445,7 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
   return (
     <View style={{ gap: 10 }}>
       <Field label="Goal" placeholder="Get out of credit card debt" value={title} onChangeText={setTitle} />
-      <View style={styles.row}>
-        {STAT_KEYS.map((k) => (
-          <Button key={k} small label={STAT_LABELS[k]} color={stat === k ? HUD[k] : HUD.muted} onPress={() => setStat(k)} />
-        ))}
-      </View>
+      <StatSelect value={stat} onChange={setStat} />
       <View style={{ gap: 4 }}>
         <View style={styles.row}>
           <Button small label={suggesting ? 'Thinking…' : '✦ Suggest chapters'} color={title.trim() ? HUD.pink : HUD.muted} onPress={suggest} />
@@ -503,11 +494,13 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
           Press and hold a chapter to drag it into a new order.
         </T>
       ) : null}
-      <View style={styles.row}>
-        <Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, ''])} />
-        <Button small label="Start mission" color={HUD[stat]} onPress={save} />
-        <Button small label="Cancel" color={HUD.muted} onPress={onDone} />
-      </View>
+      <PopupActions
+        leading={<Button small label="+ Chapter" color={HUD.muted} onPress={() => setChapters((cs) => [...cs, ''])} />}
+        confirmLabel="Start"
+        onConfirm={save}
+        onCancel={onDone}
+        disabled={!title.trim()}
+      />
     </View>
   );
 }
@@ -539,24 +532,22 @@ function AddHustle() {
     setOpen(false);
   };
   return (
-    <View style={{ gap: 10, paddingTop: 4 }}>
+    <>
+    <Button label="+ Add Hustle" color={HUD.pink} filled width="50%" onPress={() => setOpen(true)} />
+    <FormModal title="New hustle" onClose={() => setOpen(false)}>
+    <View style={{ gap: 10 }}>
       <Field label="Hustle" placeholder="Meal prep for the week" value={title} onChangeText={setTitle} />
       <Field label="Address or place (optional, shows on Map)" placeholder="123 Main St, Chicago" value={location} onChangeText={setLocation} />
-      <View style={styles.row}>
-        {STAT_KEYS.map((k) => (
-          <Button key={k} small label={STAT_LABELS[k]} color={stat === k ? HUD[k] : HUD.muted} onPress={() => setStat(k)} />
-        ))}
-      </View>
+      <StatSelect value={stat} onChange={setStat} />
       <View style={styles.row}>
         {HUSTLE_SIZES.map((s) => (
           <Button key={s.xp} small label={`${s.label} · ${s.xp} XP`} color={xp === s.xp ? HUD.xp : HUD.muted} onPress={() => setXp(s.xp)} />
         ))}
       </View>
-      <View style={styles.row}>
-        <Button small label="Add hustle" color={HUD.pink} onPress={add} />
-        <Button small label="Cancel" color={HUD.muted} onPress={() => setOpen(false)} />
-      </View>
+      <PopupActions confirmLabel="Add" onConfirm={add} onCancel={() => setOpen(false)} disabled={!title.trim()} />
     </View>
+    </FormModal>
+    </>
   );
 }
 
@@ -677,11 +668,12 @@ function MyStory() {
         }}
       />
       {editingStory ? <EditStoryModal story={editingStory} onClose={() => setEditingId(null)} /> : null}
+      <Button label="+ Add Story" color={HUD.pink} filled width="50%" onPress={() => setAdding(true)} />
       {adding ? (
-        <NewStoryForm onDone={() => setAdding(false)} />
-      ) : (
-        <Button label="+ Add Story" color={HUD.pink} filled width="50%" onPress={() => setAdding(true)} />
-      )}
+        <FormModal title="New story" onClose={() => setAdding(false)}>
+          <NewStoryForm onDone={() => setAdding(false)} />
+        </FormModal>
+      ) : null}
     </Panel>
   );
 }
@@ -697,7 +689,8 @@ export default function MissionsScreen() {
     reputation: stats.reputation.score,
   };
   const board = dailyBoard(today, scores).map((m) => withEdits(m, state.hustleEdits));
-  const optional = [...optionalBoard(today, scores).map((m) => withEdits(m, state.hustleEdits)), ...state.sideJobs];
+  // Only your own side jobs: they stay until you finish or remove them.
+  const optional = state.sideJobs;
   const custom = sortTodos(state.missions.filter((m) => (m.id.startsWith('custom:') || m.recurId) && m.acceptedOn === today && m.status === 'active'));
   const motivation = currentMotivation(today);
   const todayLabel = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', {
@@ -734,7 +727,7 @@ export default function MissionsScreen() {
       <MyStory />
 
       <Panel title="Side jobs">
-        <SectionIntro>Side jobs for extra XP. Increase your skills and reputation.</SectionIntro>
+        <SectionIntro>Your own side jobs for extra XP. Each one stays until you finish it or remove it.</SectionIntro>
         {optional.map((m) => (
           <MissionRow key={m.id} m={m} optional editable card removable={m.id.startsWith('side:')} />
         ))}
