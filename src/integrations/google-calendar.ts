@@ -86,6 +86,12 @@ export function formatTime(iso: string): string {
   return `${h % 12 || 12}:${m} ${h < 12 ? 'AM' : 'PM'}`;
 }
 
+/** A calendar hustle whose time is up: past its end, or its start when it has no end. */
+export function isPastEvent(m: { startsAt?: string; endsAt?: string }, now: number): boolean {
+  const t = Date.parse(m.endsAt ?? m.startsAt ?? '');
+  return Number.isFinite(t) && t <= now;
+}
+
 /** Timed, accepted, non-cancelled events become calendar hustles. */
 export function eventsToHustles(events: CalendarEvent[]): MissionTemplate[] {
   return events

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { INITIAL_STATE, expireMissions, reducer } from '@/data/state';
 
-import { eventsToHustles, parseEvent, statForEvent, xpForEvent } from '../google-calendar';
+import { eventsToHustles, isPastEvent, parseEvent, statForEvent, xpForEvent } from '../google-calendar';
 
 const D = '2026-12-07';
 const timed = (id: string, summary: string, start: string, end: string, extra = {}) =>
@@ -58,5 +58,19 @@ describe('importCalendar', () => {
     let s = reducer(INITIAL_STATE, { type: 'importCalendar', date: D, hustles: gym });
     s = expireMissions(s, '2026-12-08');
     expect(s.missions[0].status).toBe('lapsed');
+  });
+});
+
+describe('isPastEvent', () => {
+  const now = Date.parse('2026-12-16T15:00:00Z');
+  it('is past once the end time has gone by', () => {
+    expect(isPastEvent({ startsAt: '2026-12-16T13:00:00Z', endsAt: '2026-12-16T14:00:00Z' }, now)).toBe(true);
+  });
+  it('is not past while the appointment is still running', () => {
+    expect(isPastEvent({ startsAt: '2026-12-16T14:30:00Z', endsAt: '2026-12-16T15:30:00Z' }, now)).toBe(false);
+  });
+  it('falls back to the start time without an end, and ignores untimed missions', () => {
+    expect(isPastEvent({ startsAt: '2026-12-16T14:00:00Z' }, now)).toBe(true);
+    expect(isPastEvent({}, now)).toBe(false);
   });
 });

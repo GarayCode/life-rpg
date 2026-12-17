@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 import { useGame } from '@/data/store';
@@ -6,7 +6,7 @@ import { dailyBoard, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, t
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { StatIcon } from '@/hud/stat-icon';
 import { Bar, Button, Field, Panel, Screen, T, styles } from '@/hud/ui';
-import { formatTime } from '@/integrations/google-calendar';
+import { formatTime, isPastEvent } from '@/integrations/google-calendar';
 import { syncCalendar, useCalendar } from '@/integrations/use-calendar';
 import { FocusStar, RoutinesPanel, sortTodos, TodoDetails, todoMeta } from '@/todo/components';
 import { FormModal } from '@/todo/form-modal';
@@ -17,6 +17,16 @@ const STAT_KEYS: StatKey[] = ['health', 'money', 'skills', 'reputation'];
 /** Accept and Done share one width so the column lines up. */
 const ACTION_WIDTH = 84;
 
+/** The current time, refreshed every 30 seconds so buttons flip when an appointment ends. */
+function useNow(): number {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, []);
+  return now;
+}
+
 function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?: boolean; removable?: boolean }) {
   const { state, today, dispatch } = useGame();
   const [open, setOpen] = useState(false);
@@ -24,6 +34,13 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
   const routine = taken?.recurId ? state.routines.find((r) => r.id === taken.recurId) : undefined;
   const meta = taken ? todoMeta(taken, routine ? routineStreak(routine, state.missions, today).current : undefined) : '';
   const editable = taken?.status === 'active';
+  const now = useNow();
+  // A calendar appointment whose time is up asks Done? in red: confirm it, or Remove it.
+  const overdue = !!m.startsAt && taken?.status !== 'completed' && isPastEvent(m, now);
+  const confirmDone = () => {
+    if (!taken?.started) dispatch({ type: 'startMission', date: today, mission: m, optional });
+    dispatch({ type: 'completeMission', date: today, id: m.id });
+  };
   return (
     <View>
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 6 }}>
@@ -40,7 +57,9 @@ function MissionRow({ m, optional, removable }: { m: MissionTemplate; optional?:
       {removable && taken?.status !== 'completed' ? (
         <Button small label="Remove" color={HUD.muted} onPress={() => dispatch({ type: 'dismissHustle', date: today, id: m.id })} />
       ) : null}
-      {!taken || (taken.status === 'active' && !taken.started) ? (
+      {overdue ? (
+        <Button small width={ACTION_WIDTH} color={HUD.overdue} filled label="Done?" onPress={confirmDone} />
+      ) : !taken || (taken.status === 'active' && !taken.started) ? (
         <Button small width={ACTION_WIDTH} label="Start" color={HUD.action} onPress={() => dispatch({ type: 'startMission', date: today, mission: m, optional })} />
       ) : taken.status === 'active' ? (
         <Button small width={ACTION_WIDTH} color={HUD.pink} filled label="Done" onPress={() => dispatch({ type: 'completeMission', date: today, id: m.id })} />
