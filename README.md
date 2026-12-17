@@ -31,7 +31,7 @@ Without keys the app runs fully on-device.
 
 ## Google Calendar import (web)
 
-Today's appointments show up in Today's hustles as optional missions (read-only access).
+Today's appointments show up in Today's Missions as optional missions. Edit (title, time, place) on an appointment writes back to Google Calendar; nothing else is ever changed there. Remove only hides it in the app.
 
 1. In Google Cloud, create a project, enable the Google Calendar API, set the OAuth consent screen to External / Testing and add yourself as a test user.
 2. Create an OAuth client ID of type Web application with authorised JavaScript origin `http://localhost:8081`.
@@ -46,7 +46,7 @@ Today's appointments show up in Today's hustles as optional missions (read-only 
 | `src/game` | Mission pool and the daily mission board |
 | `src/data` | Local game state, reducer, persistence, stat computation |
 | `src/hud` | HUD palette and UI kit |
-| `src/map` | Map tab: MapLibre night-city style over OpenStreetMap tiles, Nominatim geocoding with a local cache |
+| `src/map` | Map tab: Google Maps with a night-city style, Google geocoding (cached up to 30 days) and Routes API drive planning |
 | `src/app` | Screens (Expo Router) |
 | `supabase/migrations` | Database schema and RLS policies |
 

@@ -1,10 +1,10 @@
-import { clamp01, combine, type SubScore } from './core';
+import { clamp01, combine, missionsSub, type SubScore } from './core';
 import type { StatResult } from './health';
 import { MAX_HEAT } from './heat';
 
 export type ReputationInput = {
-  missionsAccepted30?: number;
-  missionsCompletedOnTime30?: number;
+  /** XP from Reputation missions finished in the last 30 days. */
+  missionXp30?: number;
   /** Hours with other people over the last 7 days (logged or from shared calendar events). */
   crewHours7?: number;
   /** Endorsements + work wins + volunteering sessions in the last 30 days. */
@@ -12,17 +12,13 @@ export type ReputationInput = {
   heat: number;
 };
 
-export const REPUTATION_WEIGHTS = { reliability: 0.4, crew: 0.25, standing: 0.2, heat: 0.15 } as const;
+export const REPUTATION_WEIGHTS = { missions: 0.4, crew: 0.25, standing: 0.2, heat: 0.15 } as const;
 export const TARGET_CREW_HOURS_PER_WEEK = 5;
 export const TARGET_STANDING_POINTS = 4;
 
 export function reputationScore(r: ReputationInput): StatResult {
   const subs: SubScore[] = [
-    {
-      key: 'reliability',
-      weight: REPUTATION_WEIGHTS.reliability,
-      value: r.missionsAccepted30 ? clamp01((r.missionsCompletedOnTime30 ?? 0) / r.missionsAccepted30) : null,
-    },
+    missionsSub(r.missionXp30, REPUTATION_WEIGHTS.missions),
     {
       key: 'crew',
       weight: REPUTATION_WEIGHTS.crew,
