@@ -1,13 +1,15 @@
 import { Link, usePathname } from 'expo-router';
+import { SymbolView } from 'expo-symbols';
 import { Pressable, StyleSheet, useWindowDimensions } from 'react-native';
 
 import { MaxContentWidth, NarrowWidth, Spacing } from '@/constants/theme';
+import { useTheme } from '@/hooks/use-theme';
 
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 const ITEMS = [
-  { href: '/', label: 'HUD' },
+  { href: '/', label: 'Home', icon: 'home' },
   { href: '/missions', label: 'Missions' },
   { href: '/goals', label: 'Goals' },
   { href: '/map', label: 'Map' },
@@ -22,20 +24,33 @@ export function TopNav() {
   const pathname = usePathname();
   const { width } = useWindowDimensions();
   const narrow = width < NarrowWidth;
+  const theme = useTheme();
 
   return (
     <ThemedView type="backgroundElement" style={[styles.inner, narrow && styles.innerNarrow]}>
-      {ITEMS.map(({ href, label }) => {
+      {ITEMS.map((item) => {
+        const { href, label } = item;
+        const icon = 'icon' in item ? item.icon : undefined;
         const focused = href === '/' ? pathname === '/' : pathname.startsWith(href);
         return (
           <Link key={href} href={href} asChild>
-            <Pressable style={({ pressed }) => pressed && styles.pressed}>
+            <Pressable
+              accessibilityLabel={label}
+              style={({ pressed }) => pressed && styles.pressed}>
               <ThemedView
                 type={focused ? 'backgroundSelected' : 'backgroundElement'}
                 style={styles.button}>
-                <ThemedText type="small" numberOfLines={1} themeColor={focused ? 'text' : 'textSecondary'}>
-                  {label}
-                </ThemedText>
+                {icon ? (
+                  <SymbolView
+                    name={{ ios: 'house.fill', android: icon, web: icon }}
+                    size={20}
+                    tintColor={focused ? theme.text : theme.textSecondary}
+                  />
+                ) : (
+                  <ThemedText type="small" numberOfLines={1} themeColor={focused ? 'text' : 'textSecondary'}>
+                    {label}
+                  </ThemedText>
+                )}
               </ThemedView>
             </Pressable>
           </Link>
@@ -64,5 +79,8 @@ const styles = StyleSheet.create({
     paddingVertical: Spacing.one,
     paddingHorizontal: Spacing.two,
     borderRadius: Spacing.three,
+    alignSelf: 'stretch',
+    justifyContent: 'center',
+    alignItems: 'center',
   },
 });

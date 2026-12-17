@@ -13,7 +13,7 @@ export default function AppTabs() {
       indicatorColor={HUD.panelEdge}
       labelStyle={{ default: { color: HUD.muted }, selected: { color: HUD.text } }}>
       <NativeTabs.Trigger name="index">
-        <NativeTabs.Trigger.Label>HUD</NativeTabs.Trigger.Label>
+        <NativeTabs.Trigger.Label hidden>Home</NativeTabs.Trigger.Label>
         <NativeTabs.Trigger.Icon src={homeIcon} renderingMode="template" />
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="missions">
