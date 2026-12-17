@@ -26,9 +26,14 @@ export function Panel({
   leading,
   subtitle,
   bare,
+  collapsed,
+  onToggle,
   children,
 }: {
   title?: string;
+  /** With `onToggle`, the title becomes a tap target that hides or shows everything below it. */
+  collapsed?: boolean;
+  onToggle?: () => void;
   /** No box or outline; content keeps the same inset (and width) as a boxed panel. */
   bare?: boolean;
   /** Shown left of the title on the same line, e.g. an avatar. */
@@ -37,7 +42,22 @@ export function Panel({
   subtitle?: ReactNode;
   children: ReactNode;
 }) {
-  const heading = title ? <Text style={styles.panelTitle}>{title.toUpperCase()}</Text> : null;
+  const label = title ? <Text style={styles.panelTitle}>{title.toUpperCase()}</Text> : null;
+  const heading =
+    label && onToggle ? (
+      <Pressable
+        onPress={onToggle}
+        accessibilityRole="button"
+        accessibilityLabel={`${collapsed ? 'Show' : 'Hide'} ${title}`}
+        accessibilityState={{ expanded: !collapsed }}
+        hitSlop={8}
+        style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: TAP_TARGET }}>
+        {label}
+        <Text style={{ color: HUD.muted, fontSize: TYPE.title.fontSize }}>{collapsed ? '▸' : '▾'}</Text>
+      </Pressable>
+    ) : (
+      label
+    );
   return (
     <View style={[styles.panel, bare ? { backgroundColor: 'transparent', borderColor: 'transparent' } : null]}>
       {leading ? (
@@ -56,7 +76,7 @@ export function Panel({
       ) : (
         heading
       )}
-      {children}
+      {onToggle && collapsed ? null : children}
     </View>
   );
 }

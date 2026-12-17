@@ -87,10 +87,10 @@ function MissionRow({
             {meta}
           </T>
         ) : null}
-        {removable || editable || calendar || tunable ? (
+        {removable || editable || calendar ? (
           <View style={{ flexDirection: 'row', gap: 18 }}>
             {editable || calendar ? <TextAction label="Edit" a11y={`Edit ${m.title}`} onPress={() => setEditing(true)} /> : null}
-            {tunable ? <TextAction label={details ? 'Hide details' : 'Details'} a11y={`Priority, time, reminder and checklist for ${m.title}`} onPress={() => setDetails((d) => !d)} /> : null}
+            {tunable && calendar ? <TextAction label={details ? 'Hide details' : 'Details'} a11y={`Priority, time, reminder and checklist for ${m.title}`} onPress={() => setDetails((d) => !d)} /> : null}
             {removable ? <TextAction label="Remove" a11y={`Remove ${m.title}`} onPress={() => setConfirming(true)} /> : null}
           </View>
         ) : null}
@@ -135,7 +135,7 @@ function MissionRow({
         onConfirm={complete}
       />
     </View>
-    {details && tunable && taken ? <TodoDetails m={taken} /> : null}
+    {details && calendar && tunable && taken ? <TodoDetails m={taken} /> : null}
     </View>
   );
 }

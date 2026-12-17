@@ -42,6 +42,8 @@ export type GameState = {
   routines: Routine[];
   /** Unfinished to-dos you added yourself roll over to the next day instead of failing. */
   autoCarry: boolean;
+  /** Routines section on the Missions tab is folded shut. */
+  routinesCollapsed?: boolean;
   /** Hustles the player removed, as `id@date`, so they stay gone (calendar re-syncs included). */
   dismissed: string[];
   /** Addresses the player corrected on the Map tab: original location text → what to look up. */
@@ -127,6 +129,7 @@ export type Action =
   | { type: 'addRoutine'; date: string; routine: Omit<Routine, 'id'> }
   | { type: 'removeRoutine'; date: string; id: string }
   | { type: 'setAutoCarry'; on: boolean }
+  | { type: 'toggleRoutinesCollapsed' }
   | { type: 'rollover'; date: string }
   | { type: 'toggleCash' }
   | { type: 'reset' };
@@ -473,6 +476,8 @@ export function reducer(state: GameState, action: Action): GameState {
         missions: state.missions.filter((m) => !(m.id === mid && m.acceptedOn === action.date && m.status === 'active')),
       };
     }
+    case 'toggleRoutinesCollapsed':
+      return { ...state, routinesCollapsed: !state.routinesCollapsed };
     case 'setAutoCarry':
       return { ...state, autoCarry: action.on };
     case 'rollover':

@@ -1,4 +1,5 @@
 /**
+ * Goals tab is removed from the app for now (its route src/app/goals.tsx is gone); this module is kept unused so it can come back.
  * On/off switches for the Goals tab. Set one to `false` to hide that section.
  * All four off hides the Goals tab's content (the tab itself stays until its route is removed).
  * To remove the feature entirely, revert the Goals commit: see the PR description.
