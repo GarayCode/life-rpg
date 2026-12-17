@@ -1,7 +1,18 @@
 import type { HealthDay, HeatEvent, HeatEventType, MoneySnapshot, Skill } from '@/engine';
 import { practiceXp, xpMultiplier, computeHeat } from '@/engine';
-import { STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type Mission, type MissionTemplate, type Story } from '@/game/missions';
+import {
+  MAX_FOCUS,
+  STORY_CHAPTER_XP,
+  STORY_COMPLETE_BONUS_XP,
+  type Mission,
+  type MissionExtras,
+  type MissionTemplate,
+  type Routine,
+  type Story,
+} from '@/game/missions';
 import type { StatKey } from '@/hud/palette';
+
+import { isScheduled, routineMissionId, routineStreak, spawnFromRoutine, streakBonus } from '@/todo/recurrence';
 
 import { addDays } from './dates';
 
@@ -19,6 +30,10 @@ export type GameState = {
   heatEvents: HeatEvent[];
   missions: Mission[];
   stories: Story[];
+  /** Recurring missions. */
+  routines: Routine[];
+  /** Unfinished to-dos you added yourself roll over to the next day instead of failing. */
+  autoCarry: boolean;
   /** Hustles the player removed, as `id@date`, so they stay gone (calendar re-syncs included). */
   dismissed: string[];
   /** Addresses the player corrected on the Map tab: original location text → what to look up. */
@@ -39,6 +54,8 @@ export const INITIAL_STATE: GameState = {
   heatEvents: [],
   missions: [],
   stories: [],
+  routines: [],
+  autoCarry: true,
   dismissed: [],
   locationFixes: {},
   homeAddress: '',
@@ -63,6 +80,18 @@ export type Action =
   | { type: 'completeChapter'; date: string; storyId: string; chapterId: string }
   | { type: 'removeStory'; storyId: string }
   | { type: 'completeMission'; date: string; id: string }
+  | { type: 'addTodo'; date: string; on: string; mission: MissionTemplate & MissionExtras }
+  | { type: 'updateMission'; date: string; id: string; patch: Pick<MissionExtras, 'priority' | 'dueTime' | 'remindBefore'> }
+  | { type: 'startMission'; date: string; mission: MissionTemplate; optional?: boolean }
+  | { type: 'toggleFocus'; date: string; id: string }
+  | { type: 'addSubtask'; date: string; id: string; title: string }
+  | { type: 'toggleSubtask'; date: string; id: string; subtaskId: string }
+  | { type: 'removeSubtask'; date: string; id: string; subtaskId: string }
+  | { type: 'removeTodo'; on: string; id: string }
+  | { type: 'addRoutine'; date: string; routine: Omit<Routine, 'id'> }
+  | { type: 'removeRoutine'; date: string; id: string }
+  | { type: 'setAutoCarry'; on: boolean }
+  | { type: 'rollover'; date: string }
   | { type: 'toggleCash' }
   | { type: 'reset' };
 
@@ -119,7 +148,10 @@ export function reducer(state: GameState, action: Action): GameState {
     case 'completeMission': {
       const target = state.missions.find((m) => m.id === action.id && m.acceptedOn === action.date && m.status === 'active');
       if (!target) return state;
-      const xp = Math.round(target.xp * xpMultiplier(computeHeat(state.heatEvents, action.date)));
+      // Routines pay a streak bonus on top: the longer the run, the more each day is worth.
+      const routine = target.recurId ? state.routines.find((r) => r.id === target.recurId) : undefined;
+      const bonus = routine ? streakBonus(routineStreak(routine, state.missions, action.date).current) : 0;
+      const xp = Math.round((target.xp + bonus) * xpMultiplier(computeHeat(state.heatEvents, action.date)));
       return {
         ...state,
         missions: state.missions.map((m) => (m === target ? { ...m, status: 'completed' } : m)),
@@ -191,6 +223,71 @@ export function reducer(state: GameState, action: Action): GameState {
     }
     case 'removeStory':
       return { ...state, stories: state.stories.filter((s) => s.id !== action.storyId) };
+    case 'addTodo': {
+      const title = action.mission.title.trim();
+      if (!title) return state;
+      const m: Mission = { ...action.mission, title, acceptedOn: action.on, dueOn: action.on, status: 'active' };
+      if (state.missions.some((x) => missionKey(x) === missionKey(m))) return state;
+      return { ...state, missions: [...state.missions, m] };
+    }
+    case 'updateMission':
+      return patchMission(state, action.date, action.id, (m) => {
+        const next: Mission = { ...m, ...action.patch };
+        (Object.keys(action.patch) as (keyof typeof action.patch)[]).forEach((k) => action.patch[k] === undefined && delete next[k]);
+        return next;
+      });
+    case 'startMission': {
+      // Start accepts the mission if needed, then flips its button to Done.
+      const accepted = reducer(state, { type: 'acceptMission', date: action.date, mission: action.mission, optional: action.optional });
+      return patchMission(accepted, action.date, action.mission.id, (m) => (m.status === 'active' && !m.started ? { ...m, started: true } : m));
+    }
+    case 'toggleFocus': {
+      const focused = state.missions.filter((m) => m.acceptedOn === action.date && m.focus && m.status === 'active').length;
+      return patchMission(state, action.date, action.id, (m) => {
+        if (m.focus) {
+          const { focus: _, ...rest } = m;
+          return rest;
+        }
+        return focused >= MAX_FOCUS || m.status !== 'active' ? m : { ...m, focus: true };
+      });
+    }
+    case 'addSubtask': {
+      const title = action.title.trim();
+      if (!title) return state;
+      return patchMission(state, action.date, action.id, (m) => {
+        const subs = m.subtasks ?? [];
+        const id = `${Math.max(0, ...subs.map((x) => Number(x.id) || 0)) + 1}`;
+        return { ...m, subtasks: [...subs, { id, title }] };
+      });
+    }
+    case 'toggleSubtask':
+      return patchMission(state, action.date, action.id, (m) => ({
+        ...m,
+        subtasks: (m.subtasks ?? []).map((x) => (x.id === action.subtaskId ? { ...x, done: !x.done } : x)),
+      }));
+    case 'removeSubtask':
+      return patchMission(state, action.date, action.id, (m) => ({ ...m, subtasks: (m.subtasks ?? []).filter((x) => x.id !== action.subtaskId) }));
+    case 'removeTodo':
+      return { ...state, missions: state.missions.filter((m) => !(m.id === action.id && m.acceptedOn === action.on && m.status === 'active')) };
+    case 'addRoutine': {
+      const title = action.routine.title.trim();
+      if (!title) return state;
+      const routine: Routine = { ...action.routine, title, id: newId() };
+      return spawnRoutines({ ...state, routines: [...state.routines, routine] }, action.date);
+    }
+    case 'removeRoutine': {
+      // Past completions stay in history; today's unfinished copy goes away with the routine.
+      const mid = routineMissionId(action.id);
+      return {
+        ...state,
+        routines: state.routines.filter((r) => r.id !== action.id),
+        missions: state.missions.filter((m) => !(m.id === mid && m.acceptedOn === action.date && m.status === 'active')),
+      };
+    }
+    case 'setAutoCarry':
+      return { ...state, autoCarry: action.on };
+    case 'rollover':
+      return rollover(state, action.date);
     case 'toggleCash':
       return { ...state, cashHidden: !state.cashHidden };
     case 'reset':
@@ -198,13 +295,57 @@ export function reducer(state: GameState, action: Action): GameState {
   }
 }
 
-/** Active missions whose due day has passed become failed (they count against Reliability). */
+function patchMission(state: GameState, date: string, id: string, fn: (m: Mission) => Mission): GameState {
+  let changed = false;
+  const missions = state.missions.map((m) => {
+    if (m.id !== id || m.acceptedOn !== date) return m;
+    const next = fn(m);
+    if (next !== m) changed = true;
+    return next;
+  });
+  return changed ? { ...state, missions } : state;
+}
+
+/** Your own to-dos (added by hand or by Quick add), the ones that can roll over. */
+export const isCarryable = (m: Mission) => m.id.startsWith('custom:') && !m.optional && !m.recurId;
+
+/**
+ * Active missions whose due day has passed: started side jobs always roll over, your own to-dos roll over to today when auto-carry is on;
+ * optional ones and missed routine days lapse (the broken streak is the cost); everything else fails
+ * and counts against Reliability.
+ */
 export function expireMissions(state: GameState, today: string): GameState {
   if (!state.missions.some((m) => m.status === 'active' && m.dueOn < today)) return state;
+  const carry = state.autoCarry ?? true;
+  const keys = new Set(state.missions.filter((m) => m.acceptedOn === today).map(missionKey));
   return {
     ...state,
-    missions: state.missions.map((m) =>
-      m.status === 'active' && m.dueOn < today ? { ...m, status: m.optional ? 'lapsed' : 'failed' } : m,
-    ),
+    missions: state.missions.map((m) => {
+      if (m.status !== 'active' || m.dueOn >= today) return m;
+      // Your own side jobs stay put once started, until you finish or remove them.
+      const sideJob = m.id.startsWith('side:');
+      if ((sideJob || (carry && isCarryable(m))) && !keys.has(`${m.id}@${today}`)) {
+        const { focus: _, ...rest } = m;
+        return { ...rest, acceptedOn: today, dueOn: today, carried: (m.carried ?? 0) + 1 };
+      }
+      return { ...m, status: m.optional || m.recurId ? 'lapsed' : 'failed' };
+    }),
   };
+}
+
+/** Puts today's copy of every routine scheduled for today on the board, once. */
+export function spawnRoutines(state: GameState, today: string): GameState {
+  const routines = state.routines ?? [];
+  const have = new Set(state.missions.filter((m) => m.acceptedOn === today).map((m) => m.id));
+  const gone = new Set(state.dismissed);
+  const fresh = routines
+    .filter((r) => isScheduled(r.rule, r.startsOn, today))
+    .map((r) => spawnFromRoutine(r, today))
+    .filter((m) => !have.has(m.id) && !gone.has(`${m.id}@${today}`));
+  return fresh.length ? { ...state, missions: [...state.missions, ...fresh] } : state;
+}
+
+/** Start-of-day housekeeping: expire or carry yesterday's missions, then spawn today's routines. */
+export function rollover(state: GameState, today: string): GameState {
+  return spawnRoutines(expireMissions(state, today), today);
 }
