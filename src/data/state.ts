@@ -415,8 +415,8 @@ function patchMission(state: GameState, date: string, id: string, fn: (m: Missio
   return changed ? { ...state, missions } : state;
 }
 
-/** Your own to-dos (added by hand or by Quick add), the ones that can roll over. */
-export const isCarryable = (m: Mission) => m.id.startsWith('custom:') && !m.optional && !m.recurId;
+/** Your own unfinished to-dos and started side jobs move to the next day instead of lapsing. */
+export const isCarryable = (m: Mission) => !m.recurId && ((m.id.startsWith('custom:') && !m.optional) || m.id.startsWith('side:'));
 
 /**
  * Active missions whose due day has passed: your own to-dos roll over to today when auto-carry is on;
