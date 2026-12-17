@@ -151,3 +151,12 @@ describe('spoken quick add', () => {
     });
   });
 });
+
+describe('side jobs', () => {
+  it('stay started across days even with auto-carry off', () => {
+    let s = reducer(INITIAL_STATE, { type: 'setAutoCarry', on: false });
+    s = reducer(s, { type: 'startMission', date: MON, mission: { id: 'side:a', stat: 'skills', tier: 'hustle', title: 'Read', xp: 30 }, optional: true });
+    s = rollover(s, TUE);
+    expect(s.missions[0]).toMatchObject({ acceptedOn: TUE, status: 'active', started: true });
+  });
+});

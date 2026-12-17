@@ -310,7 +310,7 @@ function patchMission(state: GameState, date: string, id: string, fn: (m: Missio
 export const isCarryable = (m: Mission) => m.id.startsWith('custom:') && !m.optional && !m.recurId;
 
 /**
- * Active missions whose due day has passed: your own to-dos roll over to today when auto-carry is on;
+ * Active missions whose due day has passed: started side jobs always roll over, your own to-dos roll over to today when auto-carry is on;
  * optional ones and missed routine days lapse (the broken streak is the cost); everything else fails
  * and counts against Reliability.
  */
@@ -322,7 +322,9 @@ export function expireMissions(state: GameState, today: string): GameState {
     ...state,
     missions: state.missions.map((m) => {
       if (m.status !== 'active' || m.dueOn >= today) return m;
-      if (carry && isCarryable(m) && !keys.has(`${m.id}@${today}`)) {
+      // Your own side jobs stay put once started, until you finish or remove them.
+      const sideJob = m.id.startsWith('side:');
+      if ((sideJob || (carry && isCarryable(m))) && !keys.has(`${m.id}@${today}`)) {
         const { focus: _, ...rest } = m;
         return { ...rest, acceptedOn: today, dueOn: today, carried: (m.carried ?? 0) + 1 };
       }
