@@ -22,6 +22,8 @@ import { syncCalendar, updateCalendarMission, useCalendar } from '@/integrations
 import { FocusStar, RoutinesPanel, sortTodos, TodoDetails, todoMeta } from '@/todo/components';
 import { FormModal } from '@/todo/form-modal';
 import { routineStreak } from '@/todo/recurrence';
+import { storyForMission } from '@/game/story-plan';
+import { Chip, PlanFields, StoryPlanCard, StoryTag, type PlanDraft } from '@/story/components';
 
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
@@ -59,6 +61,7 @@ function MissionRow({
   const routine = taken?.recurId ? state.routines.find((r) => r.id === taken.recurId) : undefined;
   const meta = taken ? todoMeta(taken, routine ? routineStreak(routine, state.missions, today).current : undefined) : '';
   const tunable = taken?.status === 'active';
+  const story = taken ? storyForMission(state.stories, taken) : undefined;
   // Finished missions leave the list once confirmed (still saved for XP).
   if (taken?.status === 'completed') return null;
   const complete = () => {
@@ -72,6 +75,7 @@ function MissionRow({
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, card ? null : { paddingVertical: 6 }]}>
       <StatIcon stat={m.stat} />
       <View style={{ flex: 1 }}>
+        {story ? <StoryTag story={story} /> : null}
         <Text style={ITEM_TITLE}>{m.title.toUpperCase()}</Text>
         <T muted variant="caption">
           {m.startsAt ? `${formatTime(m.startsAt)} · Calendar · ` : ''}
@@ -423,8 +427,12 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
   const [suggesting, setSuggesting] = useState(false);
   const [note, setNote] = useState('');
   const [beforeSuggest, setBeforeSuggest] = useState<string[] | null>(null);
+  // Most stories are a number to hit by a date; "Just chapters" keeps the old free-form story.
+  const [kind, setKind] = useState<'number' | 'chapters'>('number');
+  const [draft, setDraft] = useState<PlanDraft>(null);
   const save = () => {
-    dispatch({ type: 'addStory', date: today, title, stat, chapters });
+    if (kind === 'number' && draft) dispatch({ type: 'addStory', date: today, title, stat, chapters: [], plan: draft.plan, missions: draft.missions });
+    else dispatch({ type: 'addStory', date: today, title, stat, chapters });
     onDone();
   };
   // Only runs when the player taps Suggest chapters; manual entry is the default.
@@ -444,8 +452,24 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
   };
   return (
     <View style={{ gap: 10 }}>
-      <Field label="Goal" placeholder="Get out of credit card debt" value={title} onChangeText={setTitle} />
+      <Field label="Goal" placeholder={kind === 'number' ? 'Lose 10 lbs' : 'Get out of credit card debt'} value={title} onChangeText={setTitle} />
       <StatSelect value={stat} onChange={setStat} />
+      <View style={{ gap: 4 }}>
+        <T muted variant="caption">
+          Kind of story
+        </T>
+        <View style={styles.row}>
+          <Chip label="Hit a number by a date" on={kind === 'number'} onPress={() => setKind('number')} />
+          <Chip label="Just chapters" on={kind === 'chapters'} onPress={() => setKind('chapters')} />
+        </View>
+      </View>
+      {kind === 'number' ? (
+        <>
+          <PlanFields title={title} stat={stat} onChange={setDraft} />
+          <PopupActions confirmLabel="Start story" onConfirm={save} onCancel={onDone} disabled={!title.trim() || !draft} />
+        </>
+      ) : (
+      <>
       <View style={{ gap: 4 }}>
         <View style={styles.row}>
           <Button small label={suggesting ? 'Thinking…' : '✦ Suggest chapters'} color={title.trim() ? HUD.pink : HUD.muted} onPress={suggest} />
@@ -501,6 +525,8 @@ function NewStoryForm({ onDone }: { onDone: () => void }) {
         onCancel={onDone}
         disabled={!title.trim()}
       />
+      </>
+      )}
     </View>
   );
 }
@@ -578,6 +604,53 @@ function MyStory() {
           const finished = s.chapters.filter((c) => c.doneOn).length;
           const next = s.chapters.find((c) => !c.doneOn);
           const toggle = () => dispatch({ type: 'toggleStoryCollapsed', storyId: s.id });
+          const chapterList = (s.collapsed ? [] : s.chapters).map((c, i) => (
+            <Pressable
+              key={c.id}
+              // Tick the next chapter to finish it; tap a finished one to unmark it.
+              disabled={!c.doneOn && c !== next}
+              onPress={() => {
+                if (c.doneOn) dispatch({ type: 'uncompleteChapter', storyId: s.id, chapterId: c.id });
+                // The last chapter finishes the story for good, so it asks first.
+                else if (finished === s.chapters.length - 1) setFinishing({ storyId: s.id, chapterId: c.id });
+                else dispatch({ type: 'completeChapter', date: today, storyId: s.id, chapterId: c.id });
+              }}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: !!c.doneOn, disabled: !c.doneOn && c !== next }}
+              style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 4 }}>
+              <T color={c.doneOn ? HUD[s.stat] : HUD.muted}>{c.doneOn ? '■' : '□'}</T>
+              <Text
+                style={{
+                  ...TYPE.label,
+                  flexShrink: 1,
+                  color: c.doneOn ? HUD.muted : HUD.text,
+                  textDecorationLine: c.doneOn ? 'line-through' : 'none',
+                }}>
+                Ch. {i + 1}: {c.title}
+                {c === next ? <Text style={{ color: HUD.muted, textDecorationLine: 'none' }}>  · {s.plan && c.goal !== undefined && c !== s.chapters.at(-1) ? 'ticks itself when reached' : 'tap when done'}</Text> : null}
+              </Text>
+            </Pressable>
+          ));
+          if (s.plan) {
+            return (
+              <StoryPlanCard
+                story={s}
+                onToggle={toggle}
+                actions={
+                  <>
+                    <TextAction label="Edit" a11y={`Edit ${s.title}`} onPress={() => setEditingId(s.id)} />
+                    <TextAction label="Remove" a11y={`Remove ${s.title}`} onPress={() => setRemovingId(s.id)} />
+                  </>
+                }>
+                <View style={{ gap: 6 }}>
+                  <T variant="micro" bold muted>
+                    CHAPTERS · {finished}/{s.chapters.length}
+                  </T>
+                  {chapterList}
+                </View>
+              </StoryPlanCard>
+            );
+          }
           return (
             <View style={[{ gap: 6 }, ENTRY_CARD]}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -611,33 +684,7 @@ function MyStory() {
                 </Pressable>
               </View>
               <Bar value={finished / s.chapters.length} color={HUD[s.stat]} height={6} />
-              {(s.collapsed ? [] : s.chapters).map((c, i) => (
-                <Pressable
-                  key={c.id}
-                  // Tick the next chapter to finish it; tap a finished one to unmark it.
-                  disabled={!c.doneOn && c !== next}
-                  onPress={() => {
-                    if (c.doneOn) dispatch({ type: 'uncompleteChapter', storyId: s.id, chapterId: c.id });
-                    // The last chapter finishes the story for good, so it asks first.
-                    else if (finished === s.chapters.length - 1) setFinishing({ storyId: s.id, chapterId: c.id });
-                    else dispatch({ type: 'completeChapter', date: today, storyId: s.id, chapterId: c.id });
-                  }}
-                  accessibilityRole="checkbox"
-                  accessibilityState={{ checked: !!c.doneOn, disabled: !c.doneOn && c !== next }}
-                  style={{ flexDirection: 'row', gap: 8, alignItems: 'center', paddingLeft: 4 }}>
-                  <T color={c.doneOn ? HUD[s.stat] : HUD.muted}>{c.doneOn ? '■' : '□'}</T>
-                  <Text
-                    style={{
-                      ...TYPE.label,
-                      flexShrink: 1,
-                      color: c.doneOn ? HUD.muted : HUD.text,
-                      textDecorationLine: c.doneOn ? 'line-through' : 'none',
-                    }}>
-                    Ch. {i + 1}: {c.title}
-                    {c === next ? <Text style={{ color: HUD.muted, textDecorationLine: 'none' }}>  · tap when done</Text> : null}
-                  </Text>
-                </Pressable>
-              ))}
+              {chapterList}
             </View>
           );
         }}

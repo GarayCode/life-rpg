@@ -8,8 +8,11 @@ import {
   type MissionExtras,
   type MissionTemplate,
   type Routine,
+  type Recurrence,
   type Story,
+  type StoryPlan,
 } from '@/game/missions';
+import { checkpointChapters, direction, valueOn } from '@/game/story-plan';
 import type { StatKey } from '@/hud/palette';
 
 import { isScheduled, routineMissionId, routineStreak, spawnFromRoutine, streakBonus } from '@/todo/recurrence';
@@ -73,6 +76,8 @@ export const INITIAL_STATE: GameState = {
   cashHidden: true,
 };
 
+export type StoryMissionInput = { title: string; stat: StatKey; xp: number; rule: Recurrence; deposit?: number };
+
 export type Action =
   | { type: 'hydrate'; state: GameState }
   | { type: 'logHealth'; date: string; data: Omit<HealthDay, 'date'> }
@@ -86,7 +91,20 @@ export type Action =
   | { type: 'fixLocation'; original: string; address: string }
   | { type: 'dismissHustle'; date: string; id: string }
   | { type: 'importCalendar'; date: string; hustles: MissionTemplate[] }
-  | { type: 'addStory'; date: string; title: string; stat: StatKey; chapters: string[] }
+  | {
+      type: 'addStory';
+      date: string;
+      title: string;
+      stat: StatKey;
+      chapters: string[];
+      /** With a plan, chapters become one checkpoint per week and `chapters` is ignored. */
+      plan?: Pick<StoryPlan, 'unit' | 'start' | 'target' | 'endsOn' | 'mode'>;
+      /** Daily missions to create as routines linked to the story. */
+      missions?: StoryMissionInput[];
+    }
+  | { type: 'logStoryProgress'; date: string; storyId: string; value: number }
+  /** Answer the "behind, re-paced" notice: keep the date, or push the end date back. */
+  | { type: 'answerRepace'; storyId: string; week: number; extendDays?: number }
   | { type: 'completeChapter'; date: string; storyId: string; chapterId: string }
   | { type: 'uncompleteChapter'; storyId: string; chapterId: string }
   | { type: 'removeStory'; storyId: string }
@@ -170,13 +188,18 @@ export function reducer(state: GameState, action: Action): GameState {
       const routine = target.recurId ? state.routines.find((r) => r.id === target.recurId) : undefined;
       const bonus = routine ? streakBonus(routineStreak(routine, state.missions, action.date).current) : 0;
       const xp = Math.round((target.xp + bonus) * xpMultiplier(computeHeat(state.heatEvents, action.date)));
+      // A story mission like "Move $50 to savings" also logs that deposit on its story.
+      const depositStory = target.recurId ? state.stories.find((s) => !s.completedOn && s.plan?.deposits?.[target.recurId!]) : undefined;
+      const paid: GameState = depositStory
+        ? logProgress(state, depositStory.id, action.date, (v) => v + depositStory.plan!.deposits![target.recurId!])
+        : state;
       return {
-        ...state,
+        ...paid,
         missions: state.missions.map((m) => (m === target ? { ...m, status: 'completed', earnedXp: xp } : m)),
         // A finished side job is done for good.
         ...(target.id.startsWith('side:') ? { sideJobs: state.sideJobs.filter((j) => j.id !== target.id) } : {}),
-        totalXp: state.totalXp + xp,
-        statXp: { ...state.statXp, [target.stat]: (state.statXp[target.stat] ?? 0) + xp },
+        totalXp: paid.totalXp + xp,
+        statXp: { ...paid.statXp, [target.stat]: (paid.statXp[target.stat] ?? 0) + xp },
       };
     }
     case 'setHome':
@@ -221,15 +244,63 @@ export function reducer(state: GameState, action: Action): GameState {
     case 'addStory': {
       const title = action.title.trim();
       const chapters = action.chapters.map((c) => c.trim()).filter(Boolean);
-      if (!title || !chapters.length) return state;
+      const p = action.plan;
+      const planOk = !!p && Number.isFinite(p.start) && Number.isFinite(p.target) && p.start !== p.target && p.endsOn > action.date;
+      if (!title || (!chapters.length && !planOk)) return state;
+      const id = newId();
+      if (!planOk) {
+        const story: Story = { id, title, stat: action.stat, createdOn: action.date, chapters: chapters.map((c, i) => ({ id: `${i + 1}`, title: c })) };
+        return { ...state, stories: [...state.stories, story] };
+      }
+      const routines: Routine[] = [];
+      const deposits: Record<string, number> = {};
+      (action.missions ?? []).forEach((m, i) => {
+        const name = m.title.trim();
+        if (!name) return;
+        const rid = `${id}-m${i}`;
+        routines.push({ id: rid, title: name, stat: m.stat, xp: m.xp, rule: m.rule, startsOn: action.date });
+        if (m.deposit && m.deposit > 0) deposits[rid] = m.deposit;
+      });
+      const plan: StoryPlan = {
+        ...p!,
+        unit: p!.unit.trim(),
+        startsOn: action.date,
+        log: [],
+        routineIds: routines.map((r) => r.id),
+        ...(Object.keys(deposits).length ? { deposits } : {}),
+      };
       const story: Story = {
-        id: newId(),
+        id,
         title,
         stat: action.stat,
         createdOn: action.date,
-        chapters: chapters.map((c, i) => ({ id: `${i + 1}`, title: c })),
+        plan,
+        // Starts as the compact summary; tap to see the full status.
+        collapsed: true,
+        chapters: checkpointChapters(plan).map((c, i) => ({ id: `${i + 1}`, title: c.title, goal: c.goal })),
       };
-      return { ...state, stories: [...state.stories, story] };
+      return spawnRoutines({ ...state, stories: [...state.stories, story], routines: [...state.routines, ...routines] }, action.date);
+    }
+    case 'logStoryProgress': {
+      if (!Number.isFinite(action.value)) return state;
+      return logProgress(state, action.storyId, action.date, () => action.value);
+    }
+    case 'answerRepace': {
+      return {
+        ...state,
+        stories: state.stories.map((s) =>
+          s.id === action.storyId && s.plan
+            ? {
+                ...s,
+                plan: {
+                  ...s.plan,
+                  ackWeek: action.week,
+                  ...(action.extendDays ? { endsOn: addDays(s.plan.endsOn, action.extendDays) } : {}),
+                },
+              }
+            : s,
+        ),
+      };
     }
     case 'completeChapter': {
       const story = state.stories.find((s) => s.id === action.storyId);
@@ -330,8 +401,17 @@ export function reducer(state: GameState, action: Action): GameState {
     }
     case 'toggleStoryCollapsed':
       return { ...state, stories: state.stories.map((s) => (s.id === action.storyId ? { ...s, collapsed: !s.collapsed } : s)) };
-    case 'removeStory':
-      return { ...state, stories: state.stories.filter((s) => s.id !== action.storyId) };
+    case 'removeStory': {
+      // The story's own daily missions go with it; finished ones stay in history.
+      const ids = new Set(state.stories.find((s) => s.id === action.storyId)?.plan?.routineIds ?? []);
+      const mids = new Set([...ids].map(routineMissionId));
+      return {
+        ...state,
+        stories: state.stories.filter((s) => s.id !== action.storyId),
+        routines: state.routines.filter((r) => !ids.has(r.id)),
+        missions: state.missions.filter((m) => !(mids.has(m.id) && m.status === 'active')),
+      };
+    }
     case 'addTodo': {
       const title = action.mission.title.trim();
       if (!title) return state;
@@ -402,6 +482,27 @@ export function reducer(state: GameState, action: Action): GameState {
     case 'reset':
       return INITIAL_STATE;
   }
+}
+
+/**
+ * Adds a check-in to a story's plan, then ticks every weekly chapter whose checkpoint is now reached
+ * (paying chapter XP). The last chapter is left for you to tick, since that finishes the story.
+ */
+function logProgress(state: GameState, storyId: string, date: string, next: (current: number) => number): GameState {
+  const story = state.stories.find((s) => s.id === storyId);
+  if (!story?.plan || story.completedOn) return state;
+  const plan = story.plan;
+  const value = next(valueOn(plan, date));
+  // One check-in per day: a later one the same day replaces it.
+  const log = [...plan.log.filter((e) => e.date !== date), { date, value }].sort((a, b) => a.date.localeCompare(b.date));
+  let out: GameState = { ...state, stories: state.stories.map((s) => (s === story ? { ...s, plan: { ...plan, log } } : s)) };
+  const dir = direction(plan);
+  const last = story.chapters.at(-1);
+  for (const c of story.chapters) {
+    if (c === last || c.doneOn || c.goal === undefined) continue;
+    if ((value - c.goal) * dir >= -1e-9) out = reducer(out, { type: 'completeChapter', date, storyId, chapterId: c.id });
+  }
+  return out;
 }
 
 function patchMission(state: GameState, date: string, id: string, fn: (m: Mission) => Mission): GameState {

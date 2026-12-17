@@ -84,10 +84,31 @@ export type Story = {
   stat: StatKey;
   createdOn: string;
   /** `xp`/`stat`: what finishing the chapter paid out, so unmarking it can take exactly that back. */
-  chapters: { id: string; title: string; doneOn?: string; xp?: number; stat?: StatKey }[];
+  chapters: { id: string; title: string; doneOn?: string; xp?: number; stat?: StatKey; /** Plan checkpoint this chapter stands for; ticks itself when reached. */ goal?: number }[];
   completedOn?: string;
+  /** A number to hit by an end date (lose 10 lb, save $1,000). Older stories have none. */
+  plan?: StoryPlan;
   /** Chapters hidden on the Missions screen; remembered across visits. */
   collapsed?: boolean;
+};
+
+/** The timeline behind a story: from `start` to `target` between two dates. */
+export type StoryPlan = {
+  unit: string;
+  start: number;
+  target: number;
+  startsOn: string;
+  endsOn: string;
+  /** 'reading': you enter the new number (a weigh-in). 'total': you add an amount (a deposit). */
+  mode: 'reading' | 'total';
+  /** Every check-in, as the value after it. */
+  log: { date: string; value: number }[];
+  /** Routines made for this story: its daily missions. */
+  routineIds: string[];
+  /** Routine id → amount that finishing that mission adds (Move $50 to savings). */
+  deposits?: Record<string, number>;
+  /** Week index whose "behind, re-paced" notice was answered. */
+  ackWeek?: number;
 };
 
 export const STORY_CHAPTER_XP = 100;
