@@ -19,6 +19,8 @@ export const HUD = {
   header: '#FFDF80',
   /** Accept and Done buttons. */
   action: '#E6FFA3',
+  /** Done? on a calendar hustle whose time has passed. */
+  overdue: '#FF3B3B',
 } as const;
 
 /** Section headers: Anton (Google Fonts, SIL Open Font License). */
