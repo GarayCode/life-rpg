@@ -7,7 +7,7 @@ import { computeStats } from '@/data/stats';
 import { withEdits, type HustleEdit } from '@/data/state';
 import { useGame } from '@/data/store';
 import { currentMotivation } from '@/game/motivation';
-import { dailyBoard, HUSTLES, optionalBoard, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate, type Story } from '@/game/missions';
+import { dailyBoard, HUSTLES, STORY_CHAPTER_XP, STORY_COMPLETE_BONUS_XP, type MissionTemplate, type Story } from '@/game/missions';
 import { HUD, STAT_LABELS, type StatKey } from '@/hud/palette';
 import { useCelebrate } from '@/hud/celebrate';
 import { ConfirmModal } from '@/hud/confirm-modal';
@@ -689,7 +689,8 @@ export default function MissionsScreen() {
     reputation: stats.reputation.score,
   };
   const board = dailyBoard(today, scores).map((m) => withEdits(m, state.hustleEdits));
-  const optional = [...optionalBoard(today, scores).map((m) => withEdits(m, state.hustleEdits)), ...state.sideJobs];
+  // Only your own side jobs: they stay until you finish or remove them.
+  const optional = state.sideJobs;
   const custom = sortTodos(state.missions.filter((m) => (m.id.startsWith('custom:') || m.recurId) && m.acceptedOn === today && m.status === 'active'));
   const motivation = currentMotivation(today);
   const todayLabel = new Date(`${today}T12:00:00`).toLocaleDateString('en-US', {
@@ -726,7 +727,7 @@ export default function MissionsScreen() {
       <MyStory />
 
       <Panel title="Side jobs">
-        <SectionIntro>Side jobs for extra XP. Increase your skills and reputation.</SectionIntro>
+        <SectionIntro>Your own side jobs for extra XP. Each one stays until you finish it or remove it.</SectionIntro>
         {optional.map((m) => (
           <MissionRow key={m.id} m={m} optional editable card removable={m.id.startsWith('side:')} />
         ))}
